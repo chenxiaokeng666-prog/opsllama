@@ -47,6 +47,7 @@ var allowedActionOwners = map[string]string{
 	"SonarSource":   "verified (Sonar)",
 	"docker":        "verified (Docker)",
 	"aws-actions":   "verified (AWS)",
+	"ossf":          "verified (OpenSSF)",
 }
 
 // repoOwner is the only owner permitted to publish reusable workflows used here.

@@ -1,0 +1,6 @@
+# Default code owner for the repository
+* @devops-thiago
+
+# Protect CI/CD workflows and ownership rules
+/.github/workflows/ @devops-thiago
+/.github/CODEOWNERS @devops-thiago

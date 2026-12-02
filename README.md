@@ -71,6 +71,7 @@ opsllama --version
 go install github.com/devops-thiago/opsllama/cmd/opsllama@latest
 # or build from source:
 git clone https://github.com/devops-thiago/opsllama && cd opsllama && go build -o opsllama ./cmd/opsllama
+```
 
 ---
 
@@ -738,6 +739,11 @@ Every action is captured in audit logs. Audit events are logged as JSON Lines (J
 For troubleshooting, full tool input/output payloads can be written to standard logs (configurable via `--log-file`, `--log-level=debug`, and `--log-tool-bodies`).
 
 ---
+
+## Contributing & Security
+
+- Contributions are welcome! See [CONTRIBUTING.md](CONTRIBUTING.md) and our [Code of Conduct](CODE_OF_CONDUCT.md).
+- To report a security vulnerability privately, see [SECURITY.md](SECURITY.md).
 
 ## License
 Apache License 2.0. See [LICENSE](LICENSE) for details.
