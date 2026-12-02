@@ -16,6 +16,7 @@ package config
 
 import (
 	"fmt"
+	"net/url"
 	"os"
 	"strings"
 
@@ -65,6 +66,8 @@ func ResolveAll(v *viper.Viper, flags *pflag.FlagSet, fileViper *viper.Viper) []
 		value := fmt.Sprintf("%v", v.Get(f.Key))
 		if IsSecret(f.Key) && value != "" {
 			value = "[REDACTED]"
+		} else if value != "" {
+			value = redactURLUserinfo(value)
 		}
 		out = append(out, Resolved{
 			Key:    f.Key,
@@ -74,6 +77,19 @@ func ResolveAll(v *viper.Viper, flags *pflag.FlagSet, fileViper *viper.Viper) []
 		})
 	}
 	return out
+}
+
+func redactURLUserinfo(raw string) string {
+	if !strings.Contains(raw, "://") {
+		return raw
+	}
+	u, err := url.Parse(raw)
+	if err != nil || u.User == nil {
+		return raw
+	}
+	redacted := *u
+	redacted.User = url.User("REDACTED")
+	return redacted.String()
 }
 
 func source(key string, flags *pflag.FlagSet, fileViper *viper.Viper) string {

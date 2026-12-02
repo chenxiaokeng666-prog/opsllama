@@ -830,4 +830,11 @@ func warnSensitiveFlags(cmd *cobra.Command, logger *slog.Logger) {
 			}
 		}
 	}
+	if cmd.Flags().Changed("ollama-host") {
+		if val, err := cmd.Flags().GetString("ollama-host"); err == nil && val != "" {
+			if u, perr := url.Parse(val); perr == nil && u.User != nil {
+				logger.Warn("sensitive flag passed directly on CLI (ollama-host contains embedded credentials; risk of process-table and environment exposure)", "flag", "ollama-host")
+			}
+		}
+	}
 }

@@ -104,11 +104,38 @@ func TestResolveAll_RedactsSecretHeaders(t *testing.T) {
 }
 
 func TestIsSecret(t *testing.T) {
+	for _, f := range config.Fields() {
+		require.Equal(t, f.Secret, config.IsSecret(f.Key), "key %s", f.Key)
+	}
 	require.True(t, config.IsSecret("datadog-headers"))
 	require.True(t, config.IsSecret("newrelic-headers"))
 	require.True(t, config.IsSecret("otel-headers"))
 	require.True(t, config.IsSecret("proxy"))
 	require.False(t, config.IsSecret("model"))
+}
+
+func TestResolveAll_RedactsURLUserinfo(t *testing.T) {
+	t.Setenv("OPSLLAMA_OLLAMA_HOST", "")
+	t.Setenv("OPSLLAMA_PROMETHEUS_URL", "")
+	v := newViper()
+	v.Set("ollama-host", "http://svcuser:supersecret@ollama.internal:11434")
+	v.Set("prometheus-url", "https://prom:secretpass@prom.internal:9090/api")
+	v.Set("datadog-url", "https://api.datadoghq.com")
+
+	rs := config.ResolveAll(v, nil, nil)
+
+	ollama := resolvedByKey(rs, "ollama-host")
+	require.NotContains(t, ollama.Value, "supersecret")
+	require.NotContains(t, ollama.Value, "svcuser")
+	require.Equal(t, "http://REDACTED@ollama.internal:11434", ollama.Value)
+
+	prom := resolvedByKey(rs, "prometheus-url")
+	require.NotContains(t, prom.Value, "secretpass")
+	require.NotContains(t, prom.Value, "prom:")
+	require.Equal(t, "https://REDACTED@prom.internal:9090/api", prom.Value)
+
+	dd := resolvedByKey(rs, "datadog-url")
+	require.Equal(t, "https://api.datadoghq.com", dd.Value)
 }
 
 func TestResolveAll_Flag(t *testing.T) {

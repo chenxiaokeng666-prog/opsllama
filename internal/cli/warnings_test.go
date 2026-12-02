@@ -48,6 +48,16 @@ func TestWarnSensitiveFlags(t *testing.T) {
 			setFlags:  []string{"--newrelic-headers", "API-Key=yyy", "--otel-headers", "x-api-key=zzz"},
 			wantWarns: []string{"newrelic-headers", "otel-headers"},
 		},
+		{
+			name:      "ollama-host without userinfo",
+			setFlags:  []string{"--ollama-host", "http://localhost:11434"},
+			wantWarns: nil,
+		},
+		{
+			name:      "ollama-host with embedded userinfo",
+			setFlags:  []string{"--ollama-host", "http://user:token@ollama.local:11434"},
+			wantWarns: []string{"ollama-host"},
+		},
 	}
 
 	for _, tt := range tests {
