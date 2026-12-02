@@ -17,6 +17,7 @@
 package audit_test
 
 import (
+	"os"
 	"path/filepath"
 	"syscall"
 	"testing"
@@ -41,4 +42,37 @@ func TestWriter_ErrorIncludesPath(t *testing.T) {
 	_, err := audit.NewWriter(fifo)
 	require.Error(t, err)
 	require.Contains(t, err.Error(), fifo)
+}
+
+func TestWriter_RejectsInsecurePermissions(t *testing.T) {
+	for _, mode := range []os.FileMode{0o644, 0o640, 0o604} {
+		path := filepath.Join(t.TempDir(), "audit.jsonl")
+		require.NoError(t, os.WriteFile(path, nil, mode))
+		// Ensure umask didn't mask the loose permission bits.
+		require.NoError(t, os.Chmod(path, mode))
+
+		_, err := audit.NewWriter(path)
+		require.Error(t, err)
+		require.Contains(t, err.Error(), "insecure permissions")
+		require.Contains(t, err.Error(), path)
+	}
+}
+
+func TestWriter_Accepts0600AndCreates0600(t *testing.T) {
+	// Pre-existing 0600 file succeeds.
+	existing := filepath.Join(t.TempDir(), "existing.jsonl")
+	require.NoError(t, os.WriteFile(existing, nil, 0o600))
+	w, err := audit.NewWriter(existing)
+	require.NoError(t, err)
+	require.NoError(t, w.Close())
+
+	// Newly created file gets 0600.
+	created := filepath.Join(t.TempDir(), "created.jsonl")
+	w2, err := audit.NewWriter(created)
+	require.NoError(t, err)
+	require.NoError(t, w2.Close())
+
+	fi, err := os.Stat(created)
+	require.NoError(t, err)
+	require.Equal(t, os.FileMode(0o600), fi.Mode().Perm())
 }

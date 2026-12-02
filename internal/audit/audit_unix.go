@@ -27,5 +27,23 @@ func openAuditFileImpl(path string) (*os.File, error) {
 	if err != nil {
 		return nil, fmt.Errorf("audit: open file %q: %w", path, err)
 	}
-	return os.NewFile(uintptr(fd), path), nil
+	f := os.NewFile(uintptr(fd), path)
+	if f == nil {
+		_ = syscall.Close(fd)
+		return nil, fmt.Errorf("audit: file %q: invalid file descriptor", path)
+	}
+	fi, err := f.Stat()
+	if err != nil {
+		_ = f.Close()
+		return nil, fmt.Errorf("audit: stat file %q: %w", path, err)
+	}
+	if !fi.Mode().IsRegular() {
+		_ = f.Close()
+		return nil, fmt.Errorf("audit: file %q is not a regular file", path)
+	}
+	if fi.Mode().Perm()&0o077 != 0 {
+		_ = f.Close()
+		return nil, fmt.Errorf("audit: file %q has insecure permissions %04o; expected 0600 or stricter", path, fi.Mode().Perm())
+	}
+	return f, nil
 }
