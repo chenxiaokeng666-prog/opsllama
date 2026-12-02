@@ -36,6 +36,21 @@ func TestScrubRedact(t *testing.T) {
 		{"validpart1here.validpart2here.invalid suf prefix", "validpart1here.validpart2here.invalid suf prefix"},
 		{"password=AKIAIOSFODNN7EXAMPLE", "password=[REDACTED]"},
 		{"Bearer supersecrettoken", "Bearer [REDACTED]"},
+		// Quoted multi-token values
+		{`password: "p@ss word 123" in config`, `password: [REDACTED] in config`},
+		{`token='my secret val' done`, `token=[REDACTED] done`},
+		{`api_key="multi token key value"`, `api_key=[REDACTED]`},
+		// Unanchored well-known token prefixes and temporary AWS keys
+		{"found ASIAIOSFODNN7EXAMPLE in env", "found [REDACTED] in env"},
+		{"leaked ghp_1234567890abcdefghij123456 in event", "leaked [REDACTED] in event"},
+		{"leaked gho_ABCDEFGHIJ1234567890abcd in log", "leaked [REDACTED] in log"},
+		{"gitlab glpat-abc123_XYZ789-0123456789", "gitlab [REDACTED]"},
+		{"slack xoxb-1234567890-abcdef123456", "slack [REDACTED]"},
+		{"openai sk-proj-abc1234567890DEFGHIJKLMN", "openai [REDACTED]"},
+		// False-positive checks on ordinary identifiers
+		{"pod payments-api-7f9b8c-x9z2k failed", "pod payments-api-7f9b8c-x9z2k failed"},
+		{"task-abcdefghij1234567890 volume disk-1234", "task-abcdefghij1234567890 volume disk-1234"},
+		{"550e8400-e29b-41d4-a716-446655440000", "550e8400-e29b-41d4-a716-446655440000"},
 	}
 
 	for _, c := range cases {

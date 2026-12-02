@@ -8,10 +8,11 @@ import (
 )
 
 var unifiedScrubPattern = regexp.MustCompile(
-	`((?i:AKIA[0-9A-Z]{16}))|` +
-		`((?i:(?:password|secret|token|api.?key|access.?key|private.?key)\s*[:=]\s*))\S+|` +
+	`((?i:(?:AKIA|ASIA)[0-9A-Z]{16}))|` +
+		`((?i:(?:password|secret|token|api.?key|access.?key|private.?key)\s*[:=]\s*))(?:"[^"]*"|'[^']*'|\S+)|` +
 		`((?i:Bearer\s+))[A-Za-z0-9\-._~+/]+=*|` +
-		`([A-Za-z0-9\-_]{10,}\.[A-Za-z0-9\-_]{10,}\.[A-Za-z0-9\-_]{10,})`,
+		`([A-Za-z0-9\-_]{10,}\.[A-Za-z0-9\-_]{10,}\.[A-Za-z0-9\-_]{10,})|` +
+		`(\b(?:gh[pousr]_[A-Za-z0-9]{20,}|glpat-[A-Za-z0-9_-]{20,}|xox[baprs]-[A-Za-z0-9-]{10,}|sk-[A-Za-z0-9_-]{20,})\b)`,
 )
 
 const scrubRedactedMarker = "[REDACTED]"
@@ -56,8 +57,9 @@ func MaxExpandedLen(maxLen int) int {
 func ScrubRedact(text string) string {
 	// Pre-flight check: if the text contains no characters or keywords that could indicate
 	// a secret, return immediately without running the regex.
-	if !strings.ContainsAny(text, ":=.") &&
+	if !strings.ContainsAny(text, ":=._-") &&
 		!containsCaseInsensitiveASCII(text, "akia") &&
+		!containsCaseInsensitiveASCII(text, "asia") &&
 		!containsCaseInsensitiveASCII(text, "bearer") {
 		return text
 	}
@@ -88,6 +90,9 @@ func ScrubRedact(text string) string {
 			builder.WriteString(scrubRedactedMarker)
 		case loc[8] >= 0:
 			// Group 4: JWT-like token
+			builder.WriteString(scrubRedactedMarker)
+		case loc[10] >= 0:
+			// Group 5: Well-known prefixed token
 			builder.WriteString(scrubRedactedMarker)
 		}
 
