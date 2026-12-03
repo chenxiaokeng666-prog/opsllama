@@ -24,6 +24,7 @@ import (
 	"fmt"
 
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/version"
 
 	"github.com/devops-thiago/opsllama/internal/tools"
 )
@@ -88,7 +89,7 @@ func (Tool) Execute(ctx context.Context, _ any, deps tools.Deps) (tools.Envelope
 		Namespace:        coalesceNS(deps.Target.Namespace),
 		AWSOk:            deps.AWS != nil,
 		Source:           resolveSource(deps),
-		APIServerVersion: discoverAPIServerVersion(deps),
+		APIServerVersion: discoverAPIServerVersion(ctx, deps),
 	}
 
 	available, err := probeMetricsAvailability(ctx, deps)
@@ -97,7 +98,7 @@ func (Tool) Execute(ctx context.Context, _ any, deps tools.Deps) (tools.Envelope
 	}
 	result.MetricsAvailable = available
 
-	result.Clusters = probeMultiClusters(deps)
+	result.Clusters = probeMultiClusters(ctx, deps)
 
 	data, _ := json.Marshal(result)
 
@@ -118,15 +119,34 @@ func resolveSource(deps tools.Deps) string {
 
 // discoverAPIServerVersion returns the Kubernetes server version string,
 // or an empty string if the discovery client is unavailable or the call fails.
-func discoverAPIServerVersion(deps tools.Deps) string {
-	if deps.Kube == nil {
-		return ""
-	}
-	ver, err := deps.Kube.Discovery().ServerVersion()
+func discoverAPIServerVersion(ctx context.Context, deps tools.Deps) string {
+	ver, err := fetchServerVersion(ctx, deps)
 	if err != nil || ver == nil {
 		return ""
 	}
 	return ver.GitVersion
+}
+
+// fetchServerVersion queries /version using the Discovery RESTClient with ctx
+// when available so HTTP spans stay parented under the caller's trace context,
+// falling back to ServerVersion() for fake discovery clients.
+func fetchServerVersion(ctx context.Context, deps tools.Deps) (*version.Info, error) {
+	if deps.Kube == nil {
+		return nil, nil
+	}
+	disc := deps.Kube.Discovery()
+	if rc := disc.RESTClient(); rc != nil {
+		body, err := rc.Get().AbsPath("/version").Do(ctx).Raw()
+		if err != nil {
+			return nil, err
+		}
+		var info version.Info
+		if err := json.Unmarshal(body, &info); err != nil {
+			return nil, err
+		}
+		return &info, nil
+	}
+	return disc.ServerVersion()
 }
 
 // probeMetricsAvailability checks whether the metrics.k8s.io API group is
@@ -147,13 +167,13 @@ func probeMetricsAvailability(ctx context.Context, deps tools.Deps) (bool, error
 
 // probeMultiClusters returns API-server version info for every cluster when
 // more than one cluster is registered; otherwise it returns nil.
-func probeMultiClusters(deps tools.Deps) []ClusterInfo {
+func probeMultiClusters(ctx context.Context, deps tools.Deps) []ClusterInfo {
 	if len(deps.Target.Clusters) <= 1 {
 		return nil
 	}
 	infos := make([]ClusterInfo, 0, len(deps.Target.Clusters))
 	for _, name := range deps.Target.Clusters {
-		infos = append(infos, probeClusterInfo(name, deps))
+		infos = append(infos, probeClusterInfo(ctx, name, deps))
 	}
 	return infos
 }
@@ -180,7 +200,7 @@ func coalesceNS(ns string) string {
 }
 
 // probeClusterInfo fetches the API-server version for a single named cluster.
-func probeClusterInfo(name string, deps tools.Deps) ClusterInfo {
+func probeClusterInfo(ctx context.Context, name string, deps tools.Deps) ClusterInfo {
 	info := ClusterInfo{Name: name}
 	clusterDeps, clusterEnv := deps.ForCluster(name)
 	if clusterEnv != nil {
@@ -190,7 +210,7 @@ func probeClusterInfo(name string, deps tools.Deps) ClusterInfo {
 	if clusterDeps.Kube == nil {
 		return info
 	}
-	ver, err := clusterDeps.Kube.Discovery().ServerVersion()
+	ver, err := fetchServerVersion(ctx, clusterDeps)
 	if err != nil {
 		info.Error = err.Error()
 	} else if ver != nil {
