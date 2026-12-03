@@ -496,6 +496,11 @@ func podHealthSummary(p *corev1.Pod) *podSummary {
 			s.Containers = append(s.Containers, containerIssue{Name: cs.Name, State: "terminated", Reason: t.Reason})
 		}
 	}
+	for _, cs := range p.Status.ContainerStatuses {
+		if cs.State.Running != nil && !cs.Ready {
+			s.Containers = append(s.Containers, containerIssue{Name: cs.Name, State: "running", Reason: "NotReady"})
+		}
+	}
 	if len(s.Containers) == 0 && (s.Phase == string(corev1.PodRunning) || s.Phase == string(corev1.PodSucceeded)) {
 		return nil
 	}

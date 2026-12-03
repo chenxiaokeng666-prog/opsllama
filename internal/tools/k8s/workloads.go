@@ -84,6 +84,7 @@ func (GetWorkloadStatusTool) Execute(ctx context.Context, args any, deps tools.D
 		Kind              string              `json:"kind"`
 		Namespace         string              `json:"namespace"`
 		Name              string              `json:"name"`
+		PodLabels         map[string]string   `json:"pod_labels,omitempty"`
 		DesiredReplicas   int32               `json:"desired_replicas"`
 		ReadyReplicas     int32               `json:"ready_replicas"`
 		UpdatedReplicas   int32               `json:"updated_replicas"`
@@ -100,7 +101,7 @@ func (GetWorkloadStatusTool) Execute(ctx context.Context, args any, deps tools.D
 	s.ReadyReplicas = rep.Ready
 	s.UpdatedReplicas = rep.Updated
 	s.AvailableReplicas = rep.Available
-	s.Conditions, err = getWorkloadConditions(ctx, deps, a.Kind, a.Namespace, a.Name)
+	s.Conditions, s.PodLabels, err = getWorkloadDetails(ctx, deps, a.Kind, a.Namespace, a.Name)
 	if err != nil {
 		return tools.TryMapKubeError(err)
 	}
@@ -111,35 +112,35 @@ func (GetWorkloadStatusTool) Execute(ctx context.Context, args any, deps tools.D
 	return tools.Envelope{Outcome: tools.OutcomeOK, Summary: sum, Data: json.RawMessage(data)}, nil
 }
 
-// getWorkloadConditions fetches only the conditions slice for a workload.
-func getWorkloadConditions(ctx context.Context, deps tools.Deps, kind, ns, name string) ([]workloadCondition, error) {
+// getWorkloadDetails fetches the conditions slice and pod template labels for a workload.
+func getWorkloadDetails(ctx context.Context, deps tools.Deps, kind, ns, name string) ([]workloadCondition, map[string]string, error) {
 	switch kind {
 	case "Deployment":
 		d, err := deps.Kube.AppsV1().Deployments(ns).Get(ctx, name, metav1.GetOptions{})
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		return collectConditions(d.Status.Conditions, func(c appsv1.DeploymentCondition) workloadCondition {
 			return mapCondition(string(c.Type), string(c.Status), c.Reason, c.Message, c.LastTransitionTime.Time)
-		}), nil
+		}), d.Spec.Template.Labels, nil
 	case "DaemonSet":
 		d, err := deps.Kube.AppsV1().DaemonSets(ns).Get(ctx, name, metav1.GetOptions{})
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		return collectConditions(d.Status.Conditions, func(c appsv1.DaemonSetCondition) workloadCondition {
 			return mapCondition(string(c.Type), string(c.Status), c.Reason, c.Message, c.LastTransitionTime.Time)
-		}), nil
+		}), d.Spec.Template.Labels, nil
 	case "StatefulSet":
 		d, err := deps.Kube.AppsV1().StatefulSets(ns).Get(ctx, name, metav1.GetOptions{})
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		return collectConditions(d.Status.Conditions, func(c appsv1.StatefulSetCondition) workloadCondition {
 			return mapCondition(string(c.Type), string(c.Status), c.Reason, c.Message, c.LastTransitionTime.Time)
-		}), nil
+		}), d.Spec.Template.Labels, nil
 	default:
-		return nil, nil
+		return nil, nil, nil
 	}
 }
 

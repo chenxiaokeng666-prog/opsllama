@@ -395,7 +395,10 @@ func TestCheckEndpoints_InvalidServiceName(t *testing.T) {
 
 func TestCheckEndpoints_AllNamespaces(t *testing.T) {
 	kube := fake.NewSimpleClientset(
-		&corev1.Service{ObjectMeta: metav1.ObjectMeta{Name: "svc-a", Namespace: "ns-a"}},
+		&corev1.Service{
+			ObjectMeta: metav1.ObjectMeta{Name: "svc-a", Namespace: "ns-a"},
+			Spec:       corev1.ServiceSpec{Selector: map[string]string{"app": "svc-a-v2"}},
+		},
 		makeEndpointSlice("svc-a-slice", "svc-a", "ns-a", 0, 0),
 	)
 	tool := k8stools.CheckEndpointsTool{}
@@ -405,6 +408,30 @@ func TestCheckEndpoints_AllNamespaces(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, tools.OutcomeOK, env.Outcome)
 	require.Contains(t, env.Summary, "1 service(s) with zero ready endpoints")
+
+	var entries []map[string]any
+	require.NoError(t, json.Unmarshal(env.Data, &entries))
+	require.Len(t, entries, 1)
+	require.Equal(t, map[string]any{"app": "svc-a-v2"}, entries[0]["selector"])
+}
+
+func TestCheckEndpoints_SpecificService_IncludesSelector(t *testing.T) {
+	kube := fake.NewSimpleClientset(
+		&corev1.Service{
+			ObjectMeta: metav1.ObjectMeta{Name: "checkout-api", Namespace: "default"},
+			Spec:       corev1.ServiceSpec{Selector: map[string]string{"app": "checkout-v2"}},
+		},
+	)
+	tool := k8stools.CheckEndpointsTool{}
+	args, failEnv := tool.Validate([]byte(`{"namespace":"default","service":"checkout-api"}`))
+	require.Nil(t, failEnv)
+	env, err := tool.Execute(context.Background(), args, makeDeps(kube))
+	require.NoError(t, err)
+	require.Equal(t, tools.OutcomeOK, env.Outcome)
+
+	var entry map[string]any
+	require.NoError(t, json.Unmarshal(env.Data, &entry))
+	require.Equal(t, map[string]any{"app": "checkout-v2"}, entry["selector"])
 }
 
 // ─── metadata & validation errors ────────────────────────────────────────────

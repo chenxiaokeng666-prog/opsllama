@@ -350,14 +350,15 @@ func (CheckEndpointsTool) Validate(raw json.RawMessage) (any, *tools.Envelope) {
 }
 
 type endpointEntry struct {
-	Name              string   `json:"name"`
-	Namespace         string   `json:"namespace"`
-	ReadyAddresses    int      `json:"ready_addresses"`
-	NotReadyAddresses int      `json:"not_ready_addresses"`
-	ReadyIPs          []string `json:"ready_ips,omitempty"`
-	NotReadyIPs       []string `json:"not_ready_ips,omitempty"`
-	Ports             []string `json:"ports,omitempty"`
-	ExternalName      string   `json:"external_name,omitempty"`
+	Name              string            `json:"name"`
+	Namespace         string            `json:"namespace"`
+	Selector          map[string]string `json:"selector,omitempty"`
+	ReadyAddresses    int               `json:"ready_addresses"`
+	NotReadyAddresses int               `json:"not_ready_addresses"`
+	ReadyIPs          []string          `json:"ready_ips,omitempty"`
+	NotReadyIPs       []string          `json:"not_ready_ips,omitempty"`
+	Ports             []string          `json:"ports,omitempty"`
+	ExternalName      string            `json:"external_name,omitempty"`
 }
 
 // svcKey uniquely identifies a service by namespace and name.
@@ -496,7 +497,9 @@ func executeSpecificServiceAllNamespaces(ctx context.Context, service string, de
 		if svc.Spec.Type == corev1.ServiceTypeExternalName {
 			entries = append(entries, endpointEntry{Name: service, Namespace: svc.Namespace, ExternalName: svc.Spec.ExternalName})
 		} else {
-			entries = append(entries, summariseEndpoints(service, svc.Namespace, byNS[svc.Namespace]))
+			e := summariseEndpoints(service, svc.Namespace, byNS[svc.Namespace])
+			e.Selector = svc.Spec.Selector
+			entries = append(entries, e)
 		}
 	}
 	return okEnvelope(entries, fmt.Sprintf("service %s found in %d namespace(s)", service, len(entries)), deps.Limits.MaxToolBytes), nil
@@ -527,12 +530,13 @@ func executeSpecificService(ctx context.Context, a CheckEndpointsArgs, deps tool
 		}
 		if len(matching) == 0 {
 			return okEnvelope(
-				endpointEntry{Name: a.Service, Namespace: a.Namespace},
+				endpointEntry{Name: a.Service, Namespace: a.Namespace, Selector: svc.Spec.Selector},
 				fmt.Sprintf("service %s/%s: 0 ready (no endpoint slices)", a.Namespace, a.Service),
 				deps.Limits.MaxToolBytes,
 			), nil
 		}
 		e := summariseEndpoints(a.Service, a.Namespace, matching)
+		e.Selector = svc.Spec.Selector
 		return okEnvelope(
 			e,
 			fmt.Sprintf("service %s/%s: %d ready, %d not-ready", a.Namespace, a.Service, e.ReadyAddresses, e.NotReadyAddresses),
@@ -568,7 +572,7 @@ func executeListUnhealthyServices(ctx context.Context, a CheckEndpointsArgs, dep
 				total++
 				k := svcKey{ns: svc.Namespace, name: svc.Name}
 				if readyCounts[k] == 0 {
-					unhealthy = append(unhealthy, endpointEntry{Name: svc.Name, Namespace: svc.Namespace})
+					unhealthy = append(unhealthy, endpointEntry{Name: svc.Name, Namespace: svc.Namespace, Selector: svc.Spec.Selector})
 				}
 			}
 			return true

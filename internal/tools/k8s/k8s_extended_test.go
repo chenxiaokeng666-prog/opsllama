@@ -1257,6 +1257,29 @@ func TestGetWorkloadStatus_StatefulSetNotFound(t *testing.T) {
 	require.Equal(t, tools.OutcomeNotFound, env.Outcome)
 }
 
+func TestGetWorkloadStatus_IncludesPodLabels(t *testing.T) {
+	kube := k8sfake.NewSimpleClientset(&appsv1.Deployment{
+		ObjectMeta: metav1.ObjectMeta{Name: "checkout-api", Namespace: "default"},
+		Spec: appsv1.DeploymentSpec{
+			Template: corev1.PodTemplateSpec{
+				ObjectMeta: metav1.ObjectMeta{Labels: map[string]string{"app": "checkout-api"}},
+			},
+		},
+		Status: appsv1.DeploymentStatus{Replicas: 1, ReadyReplicas: 1},
+	})
+	tool := k8stools.GetWorkloadStatusTool{}
+	args, _ := tool.Validate([]byte(`{"namespace":"default","kind":"Deployment","name":"checkout-api"}`))
+	env, err := tool.Execute(context.Background(), args, makeDeps(kube))
+	require.NoError(t, err)
+	require.Equal(t, tools.OutcomeOK, env.Outcome)
+
+	var status struct {
+		PodLabels map[string]string `json:"pod_labels"`
+	}
+	require.NoError(t, json.Unmarshal(env.Data, &status))
+	require.Equal(t, map[string]string{"app": "checkout-api"}, status.PodLabels)
+}
+
 // ─── pods.go branch coverage ─────────────────────────────────────────────────
 
 func TestListUnhealthyPods_HealthyRunningPod(t *testing.T) {
@@ -1278,6 +1301,49 @@ func TestListUnhealthyPods_HealthyRunningPod(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, tools.OutcomeOK, env.Outcome)
 	require.Contains(t, env.Summary, "0 unhealthy")
+}
+
+func TestListUnhealthyPods_RunningNotReadyPod(t *testing.T) {
+	// Completed init container (Ready=false, Terminated) must NOT be flagged,
+	// while a Running app container with Ready=false MUST be flagged as NotReady.
+	kube := k8sfake.NewSimpleClientset(&corev1.Pod{
+		ObjectMeta: metav1.ObjectMeta{Name: "unready-app", Namespace: "default"},
+		Status: corev1.PodStatus{
+			Phase: corev1.PodRunning,
+			InitContainerStatuses: []corev1.ContainerStatus{{
+				Name:  "init",
+				Ready: false,
+				State: corev1.ContainerState{Terminated: &corev1.ContainerStateTerminated{ExitCode: 0}},
+			}},
+			ContainerStatuses: []corev1.ContainerStatus{{
+				Name:  "app",
+				Ready: false,
+				State: corev1.ContainerState{Running: &corev1.ContainerStateRunning{}},
+			}},
+		},
+	})
+	tool := k8stools.ListUnhealthyPodsTool{}
+	args, _ := tool.Validate([]byte(`{"namespace":"default"}`))
+	env, err := tool.Execute(context.Background(), args, makeDeps(kube))
+	require.NoError(t, err)
+	require.Equal(t, tools.OutcomeOK, env.Outcome)
+	require.Contains(t, env.Summary, "1 unhealthy")
+
+	var pods []struct {
+		Name       string `json:"name"`
+		Containers []struct {
+			Name   string `json:"name"`
+			State  string `json:"state"`
+			Reason string `json:"reason"`
+		} `json:"containers"`
+	}
+	require.NoError(t, json.Unmarshal(env.Data, &pods))
+	require.Len(t, pods, 1)
+	require.Equal(t, "unready-app", pods[0].Name)
+	require.Len(t, pods[0].Containers, 1)
+	require.Equal(t, "app", pods[0].Containers[0].Name)
+	require.Equal(t, "running", pods[0].Containers[0].State)
+	require.Equal(t, "NotReady", pods[0].Containers[0].Reason)
 }
 
 func TestListUnhealthyPods_Validate_InvalidNamespace(t *testing.T) {
