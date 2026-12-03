@@ -53,7 +53,7 @@ body:
         - opsllama version (`opsllama --version`): [e.g., v1.0.0]
         - OS / Arch: [e.g., Linux amd64, macOS arm64]
         - Kubernetes / EKS version: [e.g., 1.31]
-        - Ollama version & model: [e.g., Ollama 0.24.0, qwen3.6:35b]
+        - Ollama version & model: [e.g., Ollama 0.24.0, qwen3.8:27b]
     validations:
       required: false
 

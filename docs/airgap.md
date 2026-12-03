@@ -1,6 +1,6 @@
 # Air-gapped deployment
 
-opsllama is designed to run with a **local Ollama server** (`http://localhost:11434` by default). The Ollama client makes local HTTP calls only — it does not reach the public internet. The Ollama **server**, however, must have models available on disk before opsllama can run. Pulling a model (`ollama pull qwen3.6:35b`) contacts `registry.ollama.ai` and requires outbound internet access.
+opsllama is designed to run with a **local Ollama server** (`http://localhost:11434` by default). The Ollama client makes local HTTP calls only — it does not reach the public internet. The Ollama **server**, however, must have models available on disk before opsllama can run. Pulling a model (`ollama pull qwen3.8:27b`) contacts `registry.ollama.ai` and requires outbound internet access.
 
 This guide covers two common air-gapped scenarios:
 
@@ -19,7 +19,7 @@ On a **build machine** with internet access (or VPN access to `registry.ollama.a
 
 ```bash
 # Install Ollama (https://ollama.com) if not already present
-ollama pull qwen3.6:35b
+ollama pull qwen3.8:27b
 ```
 
 Verify the model is available:
@@ -28,12 +28,12 @@ Verify the model is available:
 ollama list
 ```
 
-You should see `qwen3.6:35b` (or your chosen model) in the output.
+You should see `qwen3.8:27b` (or your chosen model) in the output.
 
 To automate pull, verify, and package in one step, use the bootstrap script:
 
 ```bash
-./scripts/bootstrap-airgap.sh qwen3.6:35b ./models-export
+./scripts/bootstrap-airgap.sh qwen3.8:27b ./models-export
 ```
 
 ---
@@ -70,7 +70,7 @@ If the build machine used a custom path, set `OLLAMA_MODELS` on the target to th
 
 ```bash
 ollama list
-ollama run qwen3.6:35b "hello"   # quick smoke test
+ollama run qwen3.8:27b "hello"   # quick smoke test
 ```
 
 4. Run opsllama against the local Ollama server (default `http://localhost:11434`):

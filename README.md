@@ -21,7 +21,7 @@ Unlike simple LLM wrappers, opsllama:
 go install github.com/devops-thiago/opsllama/cmd/opsllama@latest
 
 # 2. Install Ollama (https://ollama.com) and pull a supported model
-ollama pull qwen3.6:35b
+ollama pull qwen3.8:27b
 
 # 3. Run a diagnostic task
 opsllama "Why are pods in the 'payments' namespace failing?" --cluster prod-east --region us-east-1
@@ -165,7 +165,7 @@ For offline or restricted networks (VPN-only AWS, private VPC without an interne
 Automate packaging with:
 
 ```bash
-./scripts/bootstrap-airgap.sh qwen3.6:35b ./models-export
+./scripts/bootstrap-airgap.sh qwen3.8:27b ./models-export
 ```
 
 Full guidance — both VPN and inside-AWS scenarios, tool flags, proxy configuration, and a validation checklist — is in **[docs/airgap.md](docs/airgap.md)**.
@@ -175,12 +175,19 @@ Full guidance — both VPN and inside-AWS scenarios, tool flags, proxy configura
 ## Configuration
 
 ### 1. Model & Ollama
-By default, opsllama connects to `http://localhost:11434` and uses `qwen3.6:35b`.
+By default, opsllama connects to `http://localhost:11434` and uses `qwen3.8:27b`.
 
 | Flag | Env | Default |
 |------|-----|---------|
-| `--model` | `OPSLLAMA_MODEL` | `qwen3.6:35b` |
+| `--model` | `OPSLLAMA_MODEL` | `qwen3.8:27b` |
 | `--ollama-host` | `OPSLLAMA_OLLAMA_HOST` | `http://localhost:11434` |
+
+**Tested models**
+
+| Model | Role | Notes |
+|-------|------|-------|
+| `qwen3.8:27b` | Default | Deep multi-signal root-cause synthesis across pods, events, logs, and metrics |
+| `gemma4:26b` | Alternative | Fast, low-latency cluster triage with `--model gemma4:26b` |
 
 ### 2. Kubernetes access
 opsllama needs a standard kubeconfig or EKS credentials.

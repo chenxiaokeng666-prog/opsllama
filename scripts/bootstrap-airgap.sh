@@ -2,7 +2,7 @@
 # bootstrap-airgap.sh — package Ollama models for air-gapped transfer
 #
 # Usage: ./scripts/bootstrap-airgap.sh [model-name] [output-dir]
-#   model-name  Model to pull and verify before export (default: qwen3.6:35b)
+#   model-name  Model to pull and verify before export (default: qwen3.8:27b)
 #   output-dir  Directory for the tar archive (default: ./models-export/)
 #
 # The archive contains the entire Ollama models directory (~/.ollama/models),
@@ -13,7 +13,7 @@
 # the model is already present and overwrites the previous archive.
 set -euo pipefail
 
-MODEL="${1:-qwen3.6:35b}"
+MODEL="${1:-qwen3.8:27b}"
 OUTPUT_DIR="${2:-./models-export}"
 
 # Ollama stores blobs under ~/.ollama/models unless OLLAMA_MODELS is set.
