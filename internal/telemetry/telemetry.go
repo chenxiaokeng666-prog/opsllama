@@ -26,6 +26,7 @@ import (
 
 	"go.opentelemetry.io/contrib/bridges/otelslog"
 	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/exporters/otlp/otlplog/otlploggrpc"
 	"go.opentelemetry.io/otel/exporters/otlp/otlplog/otlploghttp"
 	"go.opentelemetry.io/otel/exporters/otlp/otlpmetric/otlpmetricgrpc"
@@ -55,17 +56,18 @@ const (
 
 // Config controls telemetry initialisation.
 type Config struct {
-	ServiceName    string
-	ServiceVersion string
-	LogFormat      string
-	LogLevel       string
-	LogFile        string
-	OTelEndpoint   string
-	Insecure       bool
-	Protocol       string
-	Headers        map[string]string
-	ProxyURL       string
-	SampleRatio    *float64
+	ServiceName       string
+	ServiceVersion    string
+	ServiceInstanceID string
+	LogFormat         string
+	LogLevel          string
+	LogFile           string
+	OTelEndpoint      string
+	Insecure          bool
+	Protocol          string
+	Headers           map[string]string
+	ProxyURL          string
+	SampleRatio       *float64
 	// Writer overrides the default stderr output for the local slog handler.
 	// When LogFile is also set, Writer replaces stderr in the multi-writer
 	// so output goes to Writer and the file. Intended for tests.
@@ -255,12 +257,16 @@ func newLogger(cfg Config) (*slog.Logger, slog.Handler, func()) {
 }
 
 func buildResource(ctx context.Context, cfg Config, logger *slog.Logger) *resource.Resource {
+	attrs := []attribute.KeyValue{
+		semconv.ServiceName(cfg.ServiceName),
+		semconv.ServiceVersion(cfg.ServiceVersion),
+	}
+	if cfg.ServiceInstanceID != "" {
+		attrs = append(attrs, semconv.ServiceInstanceID(cfg.ServiceInstanceID))
+	}
 	res, err := resource.New(
 		ctx,
-		resource.WithAttributes(
-			semconv.ServiceName(cfg.ServiceName),
-			semconv.ServiceVersion(cfg.ServiceVersion),
-		),
+		resource.WithAttributes(attrs...),
 	)
 	if err != nil {
 		logger.Warn("otel: failed to build resource; using default", "error", err)

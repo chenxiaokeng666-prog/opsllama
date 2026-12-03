@@ -15,10 +15,12 @@
 package cli
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"net/url"
 	"os"
@@ -316,8 +318,15 @@ func initRunContext(
 }
 
 func runAsk(cmd *cobra.Command, v *viper.Viper, task string) error {
+	var warnBuf bytes.Buffer
+	prevWarnWriter := config.WarningWriter()
+	config.SetWarningWriter(&warnBuf)
 	cfg, instr, err := resolveRunConfig(cmd, v)
+	config.SetWarningWriter(prevWarnWriter)
 	if err != nil {
+		if warnBuf.Len() > 0 && prevWarnWriter != nil {
+			_, _ = io.Copy(prevWarnWriter, &warnBuf)
+		}
 		return err
 	}
 
@@ -331,15 +340,16 @@ func runAsk(cmd *cobra.Command, v *viper.Viper, task string) error {
 	runID := uuid.New().String()
 	sampleRatio := v.GetFloat64("otel-sample-ratio")
 	tel := telemetry.Setup(ctx, telemetry.Config{
-		LogFormat:    cfg.LogFormat,
-		LogLevel:     cfg.LogLevel,
-		LogFile:      cfg.LogFile,
-		OTelEndpoint: v.GetString("otel-endpoint"),
-		Insecure:     v.GetBool("otel-insecure"),
-		Protocol:     cfg.OTelProtocol,
-		Headers:      telemetry.ParseHeaders(v.GetString("otel-headers")),
-		ProxyURL:     cfg.ProxyURL,
-		SampleRatio:  &sampleRatio,
+		ServiceInstanceID: runID,
+		LogFormat:         cfg.LogFormat,
+		LogLevel:          cfg.LogLevel,
+		LogFile:           cfg.LogFile,
+		OTelEndpoint:      v.GetString("otel-endpoint"),
+		Insecure:          v.GetBool("otel-insecure"),
+		Protocol:          cfg.OTelProtocol,
+		Headers:           telemetry.ParseHeaders(v.GetString("otel-headers")),
+		ProxyURL:          cfg.ProxyURL,
+		SampleRatio:       &sampleRatio,
 	})
 	defer func() {
 		shutCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
@@ -347,6 +357,11 @@ func runAsk(cmd *cobra.Command, v *viper.Viper, task string) error {
 		tel.Shutdown(shutCtx)
 	}()
 	logger := tel.Logger.With("run_id", runID)
+	for _, line := range strings.Split(strings.TrimSpace(warnBuf.String()), "\n") {
+		if line = strings.TrimSpace(line); line != "" {
+			logger.Warn(strings.TrimPrefix(line, "WARNING: "))
+		}
+	}
 	if instr != nil {
 		logger.Info("loaded instruction file", "path", instr.Path)
 	}
