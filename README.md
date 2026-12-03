@@ -727,6 +727,33 @@ and re-signs that version rather than treating it as done. `force` is a boolean
 re-signs even a version that already verifies.
 
 
+## Observability (OpenTelemetry & Grafana)
+
+opsllama exports OpenTelemetry **traces**, **metrics** (`opsllama_*`), and structured **logs** (correlated via `trace_id`, `span_id`, and `run_id`). Each CLI invocation sets `service.instance.id` to its `run_id`, so consecutive short-lived runs remain isolated per run (`instance` label) in Prometheus instead of overwriting each other.
+
+Spin up a local Grafana LGTM stack (Loki, Grafana, Tempo, Prometheus/Mimir) in one command:
+
+```bash
+docker run -d --name opsllama-lgtm \
+  -p 3000:3000 -p 4317:4317 -p 4318:4318 \
+  grafana/otel-lgtm:latest
+```
+
+Then point opsllama at the HTTP or gRPC OTLP receiver:
+
+```bash
+opsllama "Why are pods in sre-demo unhealthy?" \
+  --namespace sre-demo \
+  --otel-endpoint localhost:4318 \
+  --otel-protocol http/protobuf \
+  --otel-insecure \
+  --log-format json
+```
+
+Open Grafana at `http://localhost:3000` (`admin` / `admin`) and import [`deploy/grafana/opsllama-dashboard.json`](deploy/grafana/opsllama-dashboard.json) to inspect LLM call duration, token generation, context budget usage, tool call outcomes, and audit drop health, or jump from logs in Loki directly to the corresponding Tempo trace.
+
+---
+
 ## Audit & Compliance
 Every action is captured in audit logs. Audit events are logged as JSON Lines (JSONL) to `stderr` and optionally to a file (`--audit-file`). To prevent compliance leaks, **log payloads and raw tool bodies are never stored in the audit file**; the audit logs record only operational metadata (identity, action/tool called, target resource details, correlation IDs, and outcome status).
 
