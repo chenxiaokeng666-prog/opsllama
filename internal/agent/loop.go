@@ -45,8 +45,9 @@ import (
 )
 
 const (
-	finalReportTool     = "final_report"
-	targetPreflightTool = "target_preflight"
+	finalReportTool            = "final_report"
+	targetPreflightTool        = "target_preflight"
+	maxConsecutiveBreakerTurns = 2
 )
 
 // RunConfig configures a single agent run.
@@ -80,9 +81,10 @@ type runState struct {
 	toolCacheBatchMutation bool
 	lastLLMMsgCount        int
 
-	finalNotAloneRetried bool
-	finalSchemaRetried   bool
-	needsFinalTurn       bool
+	finalNotAloneRetried    bool
+	finalSchemaRetried      bool
+	needsFinalTurn          bool
+	consecutiveBreakerTurns int
 
 	pendingToolBatch              *incrementalToolBatch
 	incrementalToolResultsFlushed bool
@@ -647,9 +649,11 @@ func (s *runState) executeToolBatch(
 ) (FinalReport, bool, error) {
 	if batch := s.pendingToolBatch; batch != nil && batch.isUsable() {
 		s.pendingToolBatch = nil
+		results := batch.toolResults(turn.Message.ToolCalls)
 		s.msgs = ollama.AppendAssistantAndToolResults(
-			s.msgs, turn.Message, batch.toolResults(turn.Message.ToolCalls), false, s.cfg.EnableThinking,
+			s.msgs, turn.Message, results, false, s.cfg.EnableThinking,
 		)
+		s.trackBreakerTurns(ctx, results)
 		return FinalReport{}, false, nil
 	}
 
@@ -682,9 +686,11 @@ func (s *runState) executeToolBatch(
 		if terminal != nil {
 			return *terminal, true, nil
 		}
+		results := []ollama.ToolResult{{Envelope: env}}
 		s.msgs = ollama.AppendAssistantAndToolResults(
-			s.msgs, turn.Message, []ollama.ToolResult{{Envelope: env}}, false, s.cfg.EnableThinking,
+			s.msgs, turn.Message, results, false, s.cfg.EnableThinking,
 		)
+		s.trackBreakerTurns(ctx, results)
 		return FinalReport{}, false, nil
 	}
 
@@ -722,7 +728,32 @@ func (s *runState) executeToolBatch(
 		toolResults[i] = ollama.ToolResult{Envelope: env}
 	}
 	s.msgs = ollama.AppendAssistantAndToolResults(s.msgs, turn.Message, toolResults, false, s.cfg.EnableThinking)
+	s.trackBreakerTurns(ctx, toolResults)
 	return FinalReport{}, false, nil
+}
+
+func (s *runState) trackBreakerTurns(ctx context.Context, results []ollama.ToolResult) {
+	if len(results) == 0 {
+		return
+	}
+	for _, r := range results {
+		if r.Envelope.Outcome != tools.OutcomeBreakerOpen {
+			s.consecutiveBreakerTurns = 0
+			return
+		}
+	}
+	s.consecutiveBreakerTurns++
+	if s.consecutiveBreakerTurns >= maxConsecutiveBreakerTurns {
+		s.logger.WarnContext(ctx, "consecutive breaker_open turns; forcing final_report",
+			"iteration", s.budget.IterationCount(),
+			"consecutive_breaker_turns", s.consecutiveBreakerTurns)
+		s.msgs = append(s.msgs, ollamaapi.Message{
+			Role:    "user",
+			Content: "Multiple consecutive tool calls were blocked by the repeated-action breaker. Stop calling blocked tools and call final_report now using the evidence already gathered.",
+		})
+		s.needsFinalTurn = true
+		s.consecutiveBreakerTurns = 0
+	}
 }
 
 func (s *runState) metricCallsForPrefetch(calls []ollamaapi.ToolCall) []cloudwatch.ToolCallInput {

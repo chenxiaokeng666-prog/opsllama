@@ -854,3 +854,31 @@ func TestSummarizeHistory_ContextCanceledNotSummarizationFailed(t *testing.T) {
 	require.NotErrorIs(t, err, ErrSummarizationFailed,
 		"cancellation must not be reported as a summarisation fault")
 }
+
+func TestTrackBreakerTurns(t *testing.T) {
+	s := newBatchTestRunState(t, tools.NewRegistry())
+	ctx := context.Background()
+	breakerRes := []ollama.ToolResult{{Envelope: tools.Envelope{Outcome: tools.OutcomeBreakerOpen}}}
+	okRes := []ollama.ToolResult{{Envelope: tools.Envelope{Outcome: tools.OutcomeOK}}}
+
+	// 1 breaker_open turn must not force final_report yet.
+	s.trackBreakerTurns(ctx, breakerRes)
+	require.False(t, s.needsFinalTurn)
+	require.Equal(t, 1, s.consecutiveBreakerTurns)
+
+	// A successful turn resets the consecutive counter.
+	s.trackBreakerTurns(ctx, okRes)
+	require.False(t, s.needsFinalTurn)
+	require.Equal(t, 0, s.consecutiveBreakerTurns)
+
+	// 2 consecutive breaker_open turns nudge final_report and reset the counter.
+	s.trackBreakerTurns(ctx, breakerRes)
+	require.False(t, s.needsFinalTurn)
+	initialMsgs := len(s.msgs)
+	s.trackBreakerTurns(ctx, breakerRes)
+	require.True(t, s.needsFinalTurn)
+	require.Equal(t, 0, s.consecutiveBreakerTurns)
+	require.Len(t, s.msgs, initialMsgs+1)
+	require.Equal(t, "user", s.msgs[len(s.msgs)-1].Role)
+	require.Contains(t, s.msgs[len(s.msgs)-1].Content, "final_report")
+}
