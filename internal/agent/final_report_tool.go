@@ -45,7 +45,7 @@ func (FinalReportTool) Schema() json.RawMessage {
 			"status": {
 				"type": "string",
 				"enum": ["resolved","findings_only","no_findings","inconclusive","blocked","action_not_supported","budget_exhausted"],
-				"description": "Terminal status of this diagnostic session"
+				"description": "Terminal status: use 'findings_only' for read-only diagnostics where issues were found without executing remediation, 'no_findings' when checked resources are healthy, 'resolved' ONLY when recovery actions were executed and confirmed the issue fixed, 'inconclusive' when root cause could not be determined, 'blocked' when access/dependencies prevented investigation, 'action_not_supported' when a requested mutation is disabled, or 'budget_exhausted'."
 			},
 			"scope": {
 				"type": "object",
@@ -64,6 +64,7 @@ func (FinalReportTool) Schema() json.RawMessage {
 			"summary":      {"type":"string","minLength":1,"description":"One paragraph describing what was found or not found"},
 			"evidence":     {
 				"type": ["array","null"],
+				"description": "List of tool-backed observations. Every item MUST be an object with ONLY the exact keys 'tool' (string) and 'finding' (string); no additional properties are allowed.",
 				"items": {
 					"type": "object",
 					"additionalProperties": false,
