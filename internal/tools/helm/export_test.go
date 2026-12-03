@@ -27,11 +27,11 @@ import (
 
 // SetHelmStoreFn overrides the Helm store factory. Tests only.
 func SetHelmStoreFn(fn func(tools.Deps, string) (*helmstorage.Storage, error)) {
-	helmStoreFn = fn
+	helmStoreOverride = fn
 }
 
 // ResetHelmStoreFn restores the default Helm store factory. Tests only.
-func ResetHelmStoreFn() { helmStoreFn = defaultHelmStore }
+func ResetHelmStoreFn() { helmStoreOverride = nil }
 
 // SetBuildRESTMapperFn overrides the REST mapper factory. Tests only.
 func SetBuildRESTMapperFn(fn func(tools.Deps) (apimeta.RESTMapper, error)) {

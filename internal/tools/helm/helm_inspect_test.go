@@ -18,6 +18,8 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 
@@ -29,6 +31,8 @@ import (
 	helmdriver "helm.sh/helm/v3/pkg/storage/driver"
 	k8serrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/runtime/schema"
+	k8s "k8s.io/client-go/kubernetes"
+	"k8s.io/client-go/rest"
 
 	"github.com/devops-thiago/opsllama/internal/tools"
 	helmtools "github.com/devops-thiago/opsllama/internal/tools/helm"
@@ -1057,4 +1061,43 @@ func TestReleaseHistoryTool_Execute_Truncation(t *testing.T) {
 	require.NoError(t, err)
 	require.True(t, env.Truncated)
 	require.Contains(t, env.Summary, tools.OutputTruncatedSuffix)
+}
+
+type ctxProbeKey struct{}
+
+type ctxCaptureTransport struct {
+	base http.RoundTripper
+	seen any
+}
+
+func (c *ctxCaptureTransport) RoundTrip(req *http.Request) (*http.Response, error) {
+	c.seen = req.Context().Value(ctxProbeKey{})
+	return c.base.RoundTrip(req)
+}
+
+func TestListReleases_PropagatesContextToSecretsDriver(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"apiVersion":"v1","kind":"SecretList","items":[]}`))
+	}))
+	defer srv.Close()
+
+	capture := &ctxCaptureTransport{}
+	kube, err := k8s.NewForConfig(&rest.Config{
+		Host: srv.URL,
+		WrapTransport: func(rt http.RoundTripper) http.RoundTripper {
+			capture.base = rt
+			return capture
+		},
+	})
+	require.NoError(t, err)
+
+	deps := makeHelmDeps(nil)
+	deps.Kube = kube
+	ctx := context.WithValue(context.Background(), ctxProbeKey{}, "trace-span-42")
+
+	env, err := helmtools.ListReleasesTool{}.Execute(ctx, helmtools.ListReleasesArgs{Namespace: "default"}, deps)
+	require.NoError(t, err)
+	require.Equal(t, tools.OutcomeOK, env.Outcome)
+	require.Equal(t, "trace-span-42", capture.seen)
 }

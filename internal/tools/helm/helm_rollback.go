@@ -29,6 +29,7 @@ import (
 	helmdriver "helm.sh/helm/v3/pkg/storage/driver"
 	helmtime "helm.sh/helm/v3/pkg/time"
 
+	corev1 "k8s.io/api/core/v1"
 	k8serrors "k8s.io/apimachinery/pkg/api/errors"
 	apimeta "k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -37,6 +38,7 @@ import (
 	"k8s.io/apimachinery/pkg/util/yaml"
 	"k8s.io/client-go/discovery"
 	memorycache "k8s.io/client-go/discovery/cached/memory"
+	typedcorev1 "k8s.io/client-go/kubernetes/typed/core/v1"
 	"k8s.io/client-go/restmapper"
 
 	"github.com/devops-thiago/opsllama/internal/audit"
@@ -232,7 +234,7 @@ func (t RollbackTool) Execute(ctx context.Context, args any, deps tools.Deps) (t
 		return env, nil
 	}
 
-	store, err := helmStoreFn(deps, a.Namespace)
+	store, err := helmStoreForCtx(ctx, deps, a.Namespace)
 	if err != nil {
 		rollbackErr = err
 		env = mapHelmError(err, a.Namespace, a.Release)
@@ -287,16 +289,65 @@ func (t RollbackTool) Execute(ctx context.Context, args any, deps tools.Deps) (t
 	return env, nil
 }
 
-// helmStoreFn builds a Helm storage backed by Kubernetes secrets.
-// Overridden in tests via export_test.go.
-var helmStoreFn = defaultHelmStore
+// helmStoreOverride overrides the Helm store builder in tests via export_test.go.
+var helmStoreOverride func(tools.Deps, string) (*helmstorage.Storage, error)
 
-func defaultHelmStore(deps tools.Deps, namespace string) (*helmstorage.Storage, error) {
+func helmStoreForCtx(ctx context.Context, deps tools.Deps, namespace string) (*helmstorage.Storage, error) {
+	if helmStoreOverride != nil {
+		return helmStoreOverride(deps, namespace)
+	}
+	return defaultHelmStore(ctx, deps, namespace)
+}
+
+func defaultHelmStore(ctx context.Context, deps tools.Deps, namespace string) (*helmstorage.Storage, error) {
 	if deps.Kube == nil {
 		return nil, errors.New("kubernetes client unavailable")
 	}
-	d := helmdriver.NewSecrets(deps.Kube.CoreV1().Secrets(namespace))
+	d := helmdriver.NewSecrets(&ctxSecretInterface{
+		SecretInterface: deps.Kube.CoreV1().Secrets(namespace),
+		ctx:             ctx,
+	})
 	return helmstorage.Init(d), nil
+}
+
+// ctxSecretInterface wraps a client-go SecretInterface so that Helm v3's
+// secrets storage driver (which calls context.Background internally) inherits
+// the caller's request and trace context.
+type ctxSecretInterface struct {
+	typedcorev1.SecretInterface
+	ctx context.Context
+}
+
+func (c *ctxSecretInterface) effectiveCtx(fallback context.Context) context.Context {
+	if c.ctx != nil {
+		return c.ctx
+	}
+	return fallback
+}
+
+// Create delegates secret creation with the caller's context.
+func (c *ctxSecretInterface) Create(ctx context.Context, secret *corev1.Secret, opts metav1.CreateOptions) (*corev1.Secret, error) {
+	return c.SecretInterface.Create(c.effectiveCtx(ctx), secret, opts)
+}
+
+// Update delegates secret updates with the caller's context.
+func (c *ctxSecretInterface) Update(ctx context.Context, secret *corev1.Secret, opts metav1.UpdateOptions) (*corev1.Secret, error) {
+	return c.SecretInterface.Update(c.effectiveCtx(ctx), secret, opts)
+}
+
+// Delete delegates secret deletion with the caller's context.
+func (c *ctxSecretInterface) Delete(ctx context.Context, name string, opts metav1.DeleteOptions) error {
+	return c.SecretInterface.Delete(c.effectiveCtx(ctx), name, opts)
+}
+
+// Get delegates secret fetches with the caller's context.
+func (c *ctxSecretInterface) Get(ctx context.Context, name string, opts metav1.GetOptions) (*corev1.Secret, error) {
+	return c.SecretInterface.Get(c.effectiveCtx(ctx), name, opts)
+}
+
+// List delegates secret listing with the caller's context.
+func (c *ctxSecretInterface) List(ctx context.Context, opts metav1.ListOptions) (*corev1.SecretList, error) {
+	return c.SecretInterface.List(c.effectiveCtx(ctx), opts)
 }
 
 // buildRESTMapper creates a REST mapper from the configured REST config.

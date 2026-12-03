@@ -104,7 +104,7 @@ func (ListReleasesTool) Execute(ctx context.Context, args any, deps tools.Deps) 
 		ns = "default"
 	}
 
-	store, err := helmStoreFn(deps, ns)
+	store, err := helmStoreForCtx(ctx, deps, ns)
 	if err != nil {
 		if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
 			return tools.Envelope{}, err
@@ -190,7 +190,7 @@ func fetchRelease(ctx context.Context, deps tools.Deps, namespace, release strin
 		return nil, nil, err
 	}
 
-	store, err := helmStoreFn(deps, namespace)
+	store, err := helmStoreForCtx(ctx, deps, namespace)
 	if err != nil {
 		if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
 			return nil, nil, err
@@ -427,7 +427,7 @@ func (ReleaseHistoryTool) Execute(ctx context.Context, args any, deps tools.Deps
 	}
 	a := args.(ReleaseHistoryArgs)
 
-	store, err := helmStoreFn(deps, a.Namespace)
+	store, err := helmStoreForCtx(ctx, deps, a.Namespace)
 	if env, ctxErr := classifyStoreError(err, a.Namespace, a.Release); env != nil || ctxErr != nil {
 		if ctxErr != nil {
 			return tools.Envelope{}, ctxErr
