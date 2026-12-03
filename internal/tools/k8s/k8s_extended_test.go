@@ -1036,6 +1036,35 @@ func TestGetPodLogs_Execute_Success(t *testing.T) {
 	require.False(t, env.Truncated)
 }
 
+func TestGetPodLogs_Execute_EmptyPreviousHint(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer srv.Close()
+
+	kube, err := k8s.NewForConfig(&rest.Config{Host: srv.URL})
+	require.NoError(t, err)
+
+	deps := makeFullDeps(k8sfake.NewSimpleClientset())
+	deps.Kube = kube
+
+	tool := k8stools.GetPodLogsTool{}
+
+	prevArgs, failEnv := tool.Validate([]byte(`{"namespace":"default","pod":"myapp","previous":true}`))
+	require.Nil(t, failEnv)
+	prevEnv, err := tool.Execute(context.Background(), prevArgs, deps)
+	require.NoError(t, err)
+	require.Equal(t, tools.OutcomeOK, prevEnv.Outcome)
+	require.Contains(t, prevEnv.Summary, "try previous=false")
+
+	currArgs, failEnv := tool.Validate([]byte(`{"namespace":"default","pod":"myapp","previous":false}`))
+	require.Nil(t, failEnv)
+	currEnv, err := tool.Execute(context.Background(), currArgs, deps)
+	require.NoError(t, err)
+	require.Equal(t, tools.OutcomeOK, currEnv.Outcome)
+	require.NotContains(t, currEnv.Summary, "try previous=false")
+}
+
 func TestGetPodLogs_Execute_StreamReadError(t *testing.T) {
 	// Server sends HTTP 200 headers successfully so Stream() returns, but the
 	// transport wrapper replaces the response body with a reader that always

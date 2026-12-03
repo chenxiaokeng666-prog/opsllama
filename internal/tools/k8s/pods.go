@@ -19,6 +19,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	corev1 "k8s.io/api/core/v1"
@@ -431,6 +432,9 @@ func (GetPodLogsTool) Execute(ctx context.Context, args any, deps tools.Deps) (t
 		prevLabel = " (previous instance)"
 	}
 	sum := fmt.Sprintf("Logs for %s/%s%s container=%q", a.Namespace, a.Pod, prevLabel, a.Container)
+	if a.Previous && strings.TrimSpace(text) == "" {
+		sum += " (no previous container logs found; try previous=false if the container is currently terminated)"
+	}
 	if truncated {
 		sum += " (truncated to byte limit; earliest lines omitted)"
 	}
