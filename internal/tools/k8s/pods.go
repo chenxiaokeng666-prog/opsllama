@@ -502,42 +502,94 @@ type podDetailView struct {
 	Namespace  string     `json:"namespace"`
 	Name       string     `json:"name"`
 	Phase      string     `json:"phase"`
+	NodeName   string     `json:"node_name,omitempty"`
 	Containers []csDetail `json:"containers"`
 }
 
 type csDetail struct {
-	Name         string `json:"name"`
-	Ready        bool   `json:"ready"`
-	RestartCount int32  `json:"restart_count"`
-	State        string `json:"state"`
-	Reason       string `json:"reason,omitempty"`
-	ExitCode     *int32 `json:"exit_code,omitempty"`
-	LastReason   string `json:"last_reason,omitempty"`
-	LastExitCode *int32 `json:"last_exit_code,omitempty"`
+	Name         string            `json:"name"`
+	Image        string            `json:"image,omitempty"`
+	Init         bool              `json:"init,omitempty"`
+	Ready        bool              `json:"ready"`
+	RestartCount int32             `json:"restart_count"`
+	State        string            `json:"state"`
+	Reason       string            `json:"reason,omitempty"`
+	ExitCode     *int32            `json:"exit_code,omitempty"`
+	LastReason   string            `json:"last_reason,omitempty"`
+	LastExitCode *int32            `json:"last_exit_code,omitempty"`
+	Requests     map[string]string `json:"requests,omitempty"`
+	Limits       map[string]string `json:"limits,omitempty"`
 }
 
 func podDetail(p *corev1.Pod) podDetailView {
-	v := podDetailView{Namespace: p.Namespace, Name: p.Name, Phase: string(p.Status.Phase)}
-	for _, cs := range append(p.Status.ContainerStatuses, p.Status.InitContainerStatuses...) {
-		d := csDetail{Name: cs.Name, Ready: cs.Ready, RestartCount: cs.RestartCount}
-		switch {
-		case cs.State.Running != nil:
-			d.State = "running"
-		case cs.State.Waiting != nil:
-			d.State = "waiting"
-			d.Reason = cs.State.Waiting.Reason
-		case cs.State.Terminated != nil:
-			d.State = "terminated"
-			d.Reason = cs.State.Terminated.Reason
-			d.ExitCode = &cs.State.Terminated.ExitCode
+	v := podDetailView{
+		Namespace: p.Namespace,
+		Name:      p.Name,
+		Phase:     string(p.Status.Phase),
+		NodeName:  p.Spec.NodeName,
+	}
+
+	statuses := make(map[string]corev1.ContainerStatus, len(p.Status.ContainerStatuses)+len(p.Status.InitContainerStatuses))
+	for _, cs := range p.Status.ContainerStatuses {
+		statuses[cs.Name] = cs
+	}
+	for _, cs := range p.Status.InitContainerStatuses {
+		statuses[cs.Name] = cs
+	}
+
+	seen := make(map[string]bool, len(p.Spec.Containers)+len(p.Spec.InitContainers))
+	appendSpec := func(c corev1.Container, isInit bool) {
+		seen[c.Name] = true
+		d := csDetail{
+			Name:     c.Name,
+			Image:    c.Image,
+			Init:     isInit,
+			Requests: resourceMap(c.Resources.Requests),
+			Limits:   resourceMap(c.Resources.Limits),
 		}
-		if cs.LastTerminationState.Terminated != nil {
-			d.LastReason = cs.LastTerminationState.Terminated.Reason
-			d.LastExitCode = &cs.LastTerminationState.Terminated.ExitCode
+		if cs, ok := statuses[c.Name]; ok {
+			applyContainerStatus(&d, cs)
+		} else {
+			d.State = "pending"
 		}
 		v.Containers = append(v.Containers, d)
 	}
+
+	for _, c := range p.Spec.InitContainers {
+		appendSpec(c, true)
+	}
+	for _, c := range p.Spec.Containers {
+		appendSpec(c, false)
+	}
+	for _, cs := range append(p.Status.ContainerStatuses, p.Status.InitContainerStatuses...) {
+		if seen[cs.Name] {
+			continue
+		}
+		d := csDetail{Name: cs.Name}
+		applyContainerStatus(&d, cs)
+		v.Containers = append(v.Containers, d)
+	}
 	return v
+}
+
+func applyContainerStatus(d *csDetail, cs corev1.ContainerStatus) {
+	d.Ready = cs.Ready
+	d.RestartCount = cs.RestartCount
+	switch {
+	case cs.State.Running != nil:
+		d.State = "running"
+	case cs.State.Waiting != nil:
+		d.State = "waiting"
+		d.Reason = cs.State.Waiting.Reason
+	case cs.State.Terminated != nil:
+		d.State = "terminated"
+		d.Reason = cs.State.Terminated.Reason
+		d.ExitCode = &cs.State.Terminated.ExitCode
+	}
+	if cs.LastTerminationState.Terminated != nil {
+		d.LastReason = cs.LastTerminationState.Terminated.Reason
+		d.LastExitCode = &cs.LastTerminationState.Terminated.ExitCode
+	}
 }
 
 func ownerKind(p *corev1.Pod) string {

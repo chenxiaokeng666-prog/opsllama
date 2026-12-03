@@ -26,6 +26,7 @@ import (
 
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
+	"k8s.io/apimachinery/pkg/api/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/client-go/kubernetes/fake"
@@ -310,6 +311,109 @@ func TestGetPod_NotFound(t *testing.T) {
 	env, err := tool.Execute(context.Background(), args, makeDeps(kube))
 	require.NoError(t, err)
 	require.Equal(t, tools.OutcomeNotFound, env.Outcome)
+}
+
+func TestGetPod_IncludesSpecResourcesAndPending(t *testing.T) {
+	kube := fake.NewSimpleClientset(
+		&corev1.Pod{
+			ObjectMeta: metav1.ObjectMeta{Namespace: "sre-demo", Name: "oom-app"},
+			Spec: corev1.PodSpec{
+				NodeName: "worker-1",
+				InitContainers: []corev1.Container{{
+					Name:  "wait-db",
+					Image: "busybox:1.36",
+				}},
+				Containers: []corev1.Container{{
+					Name:  "app",
+					Image: "polinux/stress:latest",
+					Resources: corev1.ResourceRequirements{
+						Limits: corev1.ResourceList{
+							corev1.ResourceMemory: resource.MustParse("50Mi"),
+						},
+					},
+				}},
+			},
+			Status: corev1.PodStatus{
+				Phase: corev1.PodRunning,
+				InitContainerStatuses: []corev1.ContainerStatus{{
+					Name:  "wait-db",
+					Ready: true,
+					State: corev1.ContainerState{Terminated: &corev1.ContainerStateTerminated{Reason: "Completed", ExitCode: 0}},
+				}},
+				ContainerStatuses: []corev1.ContainerStatus{{
+					Name:         "app",
+					RestartCount: 4,
+					State:        corev1.ContainerState{Waiting: &corev1.ContainerStateWaiting{Reason: "CrashLoopBackOff"}},
+					LastTerminationState: corev1.ContainerState{
+						Terminated: &corev1.ContainerStateTerminated{Reason: "OOMKilled", ExitCode: 137},
+					},
+				}},
+			},
+		},
+		&corev1.Pod{
+			ObjectMeta: metav1.ObjectMeta{Namespace: "sre-demo", Name: "pending-app"},
+			Spec: corev1.PodSpec{
+				Containers: []corev1.Container{{
+					Name:  "app",
+					Image: "nginx:1.25",
+					Resources: corev1.ResourceRequirements{
+						Requests: corev1.ResourceList{
+							corev1.ResourceCPU:    resource.MustParse("64"),
+							corev1.ResourceMemory: resource.MustParse("200Gi"),
+						},
+					},
+				}},
+			},
+			Status: corev1.PodStatus{Phase: corev1.PodPending},
+		},
+	)
+	tool := k8stools.GetPodTool{}
+
+	args, failEnv := tool.Validate([]byte(`{"namespace":"sre-demo","name":"oom-app"}`))
+	require.Nil(t, failEnv)
+	env, err := tool.Execute(context.Background(), args, makeDeps(kube))
+	require.NoError(t, err)
+	require.Equal(t, tools.OutcomeOK, env.Outcome)
+
+	var oom struct {
+		NodeName   string `json:"node_name"`
+		Containers []struct {
+			Name       string            `json:"name"`
+			Image      string            `json:"image"`
+			Init       bool              `json:"init"`
+			LastReason string            `json:"last_reason"`
+			Limits     map[string]string `json:"limits"`
+		} `json:"containers"`
+	}
+	require.NoError(t, json.Unmarshal(env.Data, &oom))
+	require.Equal(t, "worker-1", oom.NodeName)
+	require.Len(t, oom.Containers, 2)
+	require.True(t, oom.Containers[0].Init)
+	require.Equal(t, "busybox:1.36", oom.Containers[0].Image)
+	require.False(t, oom.Containers[1].Init)
+	require.Equal(t, "polinux/stress:latest", oom.Containers[1].Image)
+	require.Equal(t, "OOMKilled", oom.Containers[1].LastReason)
+	require.Equal(t, "50Mi", oom.Containers[1].Limits["memory"])
+
+	args2, failEnv2 := tool.Validate([]byte(`{"namespace":"sre-demo","name":"pending-app"}`))
+	require.Nil(t, failEnv2)
+	env2, err := tool.Execute(context.Background(), args2, makeDeps(kube))
+	require.NoError(t, err)
+
+	var pend struct {
+		Containers []struct {
+			Name     string            `json:"name"`
+			Image    string            `json:"image"`
+			State    string            `json:"state"`
+			Requests map[string]string `json:"requests"`
+		} `json:"containers"`
+	}
+	require.NoError(t, json.Unmarshal(env2.Data, &pend))
+	require.Len(t, pend.Containers, 1)
+	require.Equal(t, "pending", pend.Containers[0].State)
+	require.Equal(t, "nginx:1.25", pend.Containers[0].Image)
+	require.Equal(t, "64", pend.Containers[0].Requests["cpu"])
+	require.Equal(t, "200Gi", pend.Containers[0].Requests["memory"])
 }
 
 // ─── Validate tests ───────────────────────────────────────────────────────────.
