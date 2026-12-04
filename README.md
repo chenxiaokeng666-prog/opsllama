@@ -187,6 +187,7 @@ By default, opsllama connects to `http://localhost:11434` and uses `qwen3.8:27b`
 | Model | Role | Notes |
 |-------|------|-------|
 | `qwen3.8:27b` | Default | Deep multi-signal root-cause synthesis across pods, events, logs, and metrics |
+| `qwen4:35b-a3b-q4_K_M` | Recommended | Fastest end-to-end accuracy and cleanest tool discipline (MoE; requires Ollama ≥ 0.40.21) |
 | `gemma4:26b` | Alternative | Fast, low-latency cluster triage with `--model gemma4:26b` |
 
 ### 2. Kubernetes access
