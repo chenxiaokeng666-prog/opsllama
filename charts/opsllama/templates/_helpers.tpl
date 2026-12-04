@@ -58,6 +58,14 @@ app.kubernetes.io/component: controller
 {{- end }}
 
 {{/*
+CronJob component selector labels
+*/}}
+{{- define "opsllama.cronjob.selectorLabels" -}}
+{{ include "opsllama.selectorLabels" . }}
+app.kubernetes.io/component: cronjob
+{{- end }}
+
+{{/*
 Bundled Ollama component selector labels
 */}}
 {{- define "opsllama.ollama.selectorLabels" -}}
@@ -113,7 +121,157 @@ Name of the ConfigMap holding AGENTS.md, if any (existing one wins).
 {{- if .Values.agentsConfigMap }}
 {{- .Values.agentsConfigMap }}
 {{- else if .Values.agentsContent }}
-{{- printf "%s-agents" (include "opsllama.fullname" .) }}
+{{- printf "%s-agents" (include "opsllama.fullname" .) | trunc 63 | trimSuffix "-" }}
+{{- end }}
+{{- end }}
+
+{{/*
+Name of the ConfigMap holding SKILL.md runbooks, if any (existing one wins).
+*/}}
+{{- define "opsllama.skillsConfigMapName" -}}
+{{- if .Values.skills.configMap }}
+{{- .Values.skills.configMap }}
+{{- else if .Values.skills.inline }}
+{{- printf "%s-skills" (include "opsllama.fullname" .) | trunc 63 | trimSuffix "-" }}
+{{- end }}
+{{- end }}
+
+{{/*
+Name of the ConfigMap holding inline/referenced mcp.json (when mcp.secretName is not set).
+*/}}
+{{- define "opsllama.mcpConfigMapName" -}}
+{{- if .Values.mcp.configMap }}
+{{- .Values.mcp.configMap }}
+{{- else if .Values.mcp.config }}
+{{- printf "%s-mcp" (include "opsllama.fullname" .) | trunc 63 | trimSuffix "-" }}
+{{- end }}
+{{- end }}
+
+{{/*
+Shared container environment variables for opsllama (controller and cronjob).
+*/}}
+{{- define "opsllama.containerEnv" -}}
+- name: HOME
+  value: /tmp
+- name: OPSLLAMA_OLLAMA_HOST
+  value: {{ include "opsllama.ollamaURL" . | quote }}
+{{- with .Values.model }}
+- name: OPSLLAMA_MODEL
+  value: {{ . | quote }}
+{{- end }}
+{{- if include "opsllama.agentsConfigMapName" . }}
+- name: OPSLLAMA_INSTRUCTIONS
+  value: /etc/opsllama/AGENTS.md
+{{- end }}
+{{- if include "opsllama.skillsConfigMapName" . }}
+- name: OPSLLAMA_SKILLS_DIR
+  value: /etc/opsllama/skills
+{{- end }}
+{{- if .Values.mcp.enabled }}
+- name: OPSLLAMA_ENABLE_MCP
+  value: "true"
+{{- if .Values.mcp.allowMutating }}
+- name: OPSLLAMA_MCP_ALLOW_MUTATING
+  value: "true"
+{{- end }}
+{{- if or .Values.mcp.secretName (include "opsllama.mcpConfigMapName" .) }}
+- name: OPSLLAMA_MCP_CONFIG
+  value: /etc/opsllama/mcp/mcp.json
+{{- end }}
+{{- end }}
+{{- with .Values.otel.endpoint }}
+- name: OPSLLAMA_OTEL_ENDPOINT
+  value: {{ . | quote }}
+{{- end }}
+{{- if .Values.otel.insecure }}
+- name: OPSLLAMA_OTEL_INSECURE
+  value: "true"
+{{- end }}
+{{- with .Values.otel.protocol }}
+- name: OPSLLAMA_OTEL_PROTOCOL
+  value: {{ . | quote }}
+{{- end }}
+{{- with .Values.controller.extraEnv }}
+{{- toYaml . | nindent 0 }}
+{{- end }}
+{{- end }}
+
+{{/*
+Shared container volumeMounts for opsllama (controller and cronjob).
+*/}}
+{{- define "opsllama.containerVolumeMounts" -}}
+- name: tmp
+  mountPath: /tmp
+{{- if include "opsllama.agentsConfigMapName" . }}
+- name: agents
+  mountPath: /etc/opsllama
+  readOnly: true
+{{- end }}
+{{- if include "opsllama.skillsConfigMapName" . }}
+- name: skills
+  {{- if and .Values.skills.configMap (not .Values.skills.configMapKeys) }}
+  mountPath: /etc/opsllama/skills/custom
+  {{- else }}
+  mountPath: /etc/opsllama/skills
+  {{- end }}
+  readOnly: true
+{{- end }}
+{{- if and .Values.mcp.enabled (or .Values.mcp.secretName (include "opsllama.mcpConfigMapName" .)) }}
+- name: mcp
+  mountPath: /etc/opsllama/mcp
+  readOnly: true
+{{- end }}
+{{- end }}
+
+{{/*
+Shared pod volumes for opsllama (controller and cronjob).
+*/}}
+{{- define "opsllama.podVolumes" -}}
+- name: tmp
+  emptyDir: {}
+{{- if include "opsllama.agentsConfigMapName" . }}
+- name: agents
+  configMap:
+    name: {{ include "opsllama.agentsConfigMapName" . }}
+    items:
+      - key: AGENTS.md
+        path: AGENTS.md
+{{- end }}
+{{- if include "opsllama.skillsConfigMapName" . }}
+- name: skills
+  configMap:
+    name: {{ include "opsllama.skillsConfigMapName" . }}
+    {{- if .Values.skills.configMap }}
+    {{- with .Values.skills.configMapKeys }}
+    items:
+      {{- range $key := . }}
+      - key: {{ $key | quote }}
+        path: {{ printf "%s/SKILL.md" $key | quote }}
+      {{- end }}
+    {{- end }}
+    {{- else }}
+    items:
+      {{- range $name, $_ := .Values.skills.inline }}
+      - key: {{ $name | quote }}
+        path: {{ printf "%s/SKILL.md" $name | quote }}
+      {{- end }}
+    {{- end }}
+{{- end }}
+{{- if and .Values.mcp.enabled (or .Values.mcp.secretName (include "opsllama.mcpConfigMapName" .)) }}
+- name: mcp
+  {{- if .Values.mcp.secretName }}
+  secret:
+    secretName: {{ .Values.mcp.secretName }}
+    items:
+      - key: mcp.json
+        path: mcp.json
+  {{- else }}
+  configMap:
+    name: {{ include "opsllama.mcpConfigMapName" . }}
+    items:
+      - key: mcp.json
+        path: mcp.json
+  {{- end }}
 {{- end }}
 {{- end }}
 
@@ -136,6 +294,15 @@ Validate configuration combinations.
 {{- end -}}
 {{- if and (eq .Values.ollama.mode "external") (not .Values.ollama.url) -}}
 {{- fail "ollama.url is required when ollama.mode=external (an empty URL renders an empty OPSLLAMA_OLLAMA_HOST and only fails once the controller is running)" -}}
+{{- end -}}
+{{- if and .Values.controller.enabled (not .Values.controller.command) (not .Values.controller.args) -}}
+{{- fail "controller.enabled=true requires controller.command or controller.args (the default image entrypoint exits 0 with help text; set cronjob.enabled=true for scheduled diagnostics)" -}}
+{{- end -}}
+{{- if and .Values.cronjob.enabled (not .Values.cronjob.task) (not .Values.cronjob.args) -}}
+{{- fail "cronjob.enabled=true requires cronjob.task or cronjob.args" -}}
+{{- end -}}
+{{- if and .Values.mcp.enabled (not .Values.mcp.secretName) (not .Values.mcp.configMap) (not .Values.mcp.config) -}}
+{{- fail "mcp.enabled=true requires one of mcp.secretName, mcp.configMap, or mcp.config" -}}
 {{- end -}}
 {{- if and .Values.rbac.create .Values.rbac.recovery.enabled -}}
 {{- if not .Values.rbac.recovery.namespaces -}}

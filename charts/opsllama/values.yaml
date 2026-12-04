@@ -8,7 +8,7 @@ nameOverride: ""
 fullnameOverride: ""
 
 image:
-  # -- Container image repository for the opsllama controller.
+  # -- Container image repository for opsllama.
   repository: ghcr.io/devops-thiago/opsllama
   # -- Image pull policy.
   pullPolicy: IfNotPresent
@@ -19,17 +19,25 @@ image:
 imagePullSecrets: []
 # - name: my-registry-secret
 
+# -- Default Ollama model name exported as OPSLLAMA_MODEL when non-empty.
+# Leaves the binary's compiled default (qwen3.8:27b) in effect when empty.
+model: ""
+
 controller:
+  # -- Deploy the long-running controller Deployment. Off by default because the
+  # Diagnosis-CR watch loop ships in #58/#59; enable only when supplying
+  # explicit controller.command or controller.args.
+  enabled: false
   # -- Number of controller replicas. The controller is a singleton today;
   # leader election lands with the controller work (#58/#59).
   replicas: 1
   # -- Entrypoint override for the controller container. Empty uses the image
-  # default. The long-running controller mode that watches Diagnosis CRs is
-  # delivered by #58/#59; until then set this to your desired command.
+  # default (/usr/local/bin/opsllama).
   command: []
-  # -- Arguments passed to the controller container.
+  # -- Arguments passed to the controller container. Required (with command or
+  # args non-empty) when controller.enabled=true.
   args: []
-  # -- Extra environment variables (raw env entries) for the controller.
+  # -- Extra environment variables (raw env entries) for the container.
   extraEnv: []
   # - name: OPSLLAMA_LOG_LEVEL
   #   value: info
@@ -37,7 +45,7 @@ controller:
   extraEnvFrom: []
   # - secretRef:
   #     name: opsllama-extra
-  # -- Compute resources for the controller container.
+  # -- Compute resources for the opsllama container (controller and cronjob).
   resources:
     requests:
       cpu: 100m
@@ -47,11 +55,11 @@ controller:
       cpu: 500m
       memory: 512Mi
       ephemeral-storage: 500Mi
-  # -- Node selector for the controller pod.
+  # -- Node selector for opsllama pods.
   nodeSelector: {}
-  # -- Tolerations for the controller pod.
+  # -- Tolerations for opsllama pods.
   tolerations: []
-  # -- Affinity rules for the controller pod.
+  # -- Affinity rules for opsllama pods.
   affinity: {}
   # -- Pod-level annotations.
   podAnnotations: {}
@@ -70,6 +78,27 @@ controller:
     capabilities:
       drop:
         - ALL
+
+cronjob:
+  # -- Deploy a scheduled CronJob to run opsllama diagnostic checks inside the
+  # cluster (can also be triggered manually via `kubectl create job --from=cronjob/...`).
+  enabled: false
+  # -- Cron schedule expression.
+  schedule: "0 * * * *"
+  # -- Diagnostic task prompt passed as the positional argument to opsllama.
+  task: "Check cluster health and report any unhealthy workloads"
+  # -- Extra CLI flags appended after `cronjob.task` (e.g. ["--json", "--enable-prometheus"]).
+  args: []
+  # -- CronJob concurrency policy (Allow | Forbid | Replace).
+  concurrencyPolicy: Forbid
+  # -- Number of successful finished Jobs to retain.
+  successfulJobsHistoryLimit: 3
+  # -- Number of failed finished Jobs to retain.
+  failedJobsHistoryLimit: 3
+  # -- Retry count for a failed diagnostic Job pod.
+  backoffLimit: 0
+  # -- Maximum seconds a single scheduled Job may stay active.
+  activeDeadlineSeconds: 900
 
 serviceAccount:
   # -- Create the ServiceAccount. Set false to use an existing one.
@@ -101,6 +130,17 @@ rbac:
   diagnostic:
     # -- Create the read-only diagnostic ClusterRole and ClusterRoleBinding.
     enabled: true
+    # -- Also allow read-only `get`/`list` on Secrets so `helm_*` tools can inspect
+    # Helm release Secrets. Disabled by default to uphold least privilege.
+    helm: false
+    # -- Also allow read-only `get`/`list` on Argo CD Applications (`argoproj.io`).
+    argocd: false
+    # -- Also allow read-only `get`/`list` on Flux Kustomizations and HelmReleases.
+    flux: false
+    # -- Also allow read-only `get`/`list` on KEDA ScaledObjects and ScaledJobs.
+    keda: false
+    # -- Also allow read-only `get`/`list` on Karpenter NodePools and NodeClaims.
+    karpenter: false
   recovery:
     # -- Create namespace-scoped recovery Roles granting rollout-restart
     # (patch on Deployments/DaemonSets/StatefulSets). Off by default.
@@ -121,7 +161,7 @@ rbac:
     - kube-node-lease
 
 ollama:
-  # -- How the controller reaches Ollama: external | bundled.
+  # -- How the controller/cronjob reaches Ollama: external | bundled.
   mode: external
   # -- Ollama server URL used when mode=external. When mode=bundled this is
   # ignored and the in-cluster bundled service URL is used.
@@ -130,23 +170,43 @@ ollama:
     # -- Ollama image for the bundled Deployment. Pinned to an immutable
     # released tag rather than `latest` so installs and upgrades are
     # reproducible; bump it deliberately when you want a newer server.
-    image: ollama/ollama:0.32.14
+    image: ollama/ollama:0.40.21
     # -- Image pull policy for the bundled Ollama Deployment.
     pullPolicy: IfNotPresent
     # -- Service port exposed by the bundled Ollama Deployment.
     port: 11434
-    # -- Node selector for the bundled Ollama pod (GPU nodes by default).
-    nodeSelector:
-      nvidia.com/gpu.present: "true"
+    gpu:
+      # -- Apply default NVIDIA GPU nodeSelector (`nvidia.com/gpu.present: "true"`)
+      # and resource limit (`nvidia.com/gpu: 1`) when nodeSelector/resources are
+      # empty. Set false for CPU-only / kind clusters without nulling map keys.
+      enabled: true
+    # -- Node selector overrides for the bundled Ollama pod. When empty and
+    # gpu.enabled=true, defaults to `{nvidia.com/gpu.present: "true"}`.
+    nodeSelector: {}
     # -- Tolerations for the bundled Ollama pod.
     tolerations: []
     # - key: nvidia.com/gpu
     #   operator: Exists
     #   effect: NoSchedule
-    # -- Compute resources for the bundled Ollama container.
-    resources:
-      limits:
-        nvidia.com/gpu: 1
+    # -- Compute resource overrides for the bundled Ollama container. When empty
+    # and gpu.enabled=true, defaults to `{limits: {nvidia.com/gpu: 1}}`.
+    resources: {}
+    # -- Readiness probe for the bundled Ollama container.
+    readinessProbe:
+      httpGet:
+        path: /api/tags
+        port: http
+      initialDelaySeconds: 5
+      periodSeconds: 10
+      timeoutSeconds: 3
+    # -- Liveness probe for the bundled Ollama container.
+    livenessProbe:
+      httpGet:
+        path: /api/tags
+        port: http
+      initialDelaySeconds: 15
+      periodSeconds: 20
+      timeoutSeconds: 3
     # -- Directory the bundled Ollama uses for its model store, exported to the
     # container as OLLAMA_MODELS. Must be writable by podSecurityContext's user.
     # The image's own default is /root/.ollama, which is not writable when
@@ -177,9 +237,42 @@ ollama:
       storageClass: ""
 
 # -- Name of an existing ConfigMap containing an AGENTS.md key. When set, it is
-# mounted into the controller and used as the agent instruction file.
+# mounted into the container and used as the agent instruction file.
 agentsConfigMap: ""
 
 # -- Inline AGENTS.md content. When non-empty the chart creates a ConfigMap and
 # mounts it (mutually exclusive with agentsConfigMap, which takes precedence).
 agentsContent: ""
+
+skills:
+  # -- Name of an existing ConfigMap holding SKILL.md runbook entries.
+  configMap: ""
+  # -- Key names inside `skills.configMap` to mount as `/etc/opsllama/skills/<key>/SKILL.md`.
+  # If empty while `skills.configMap` is set, the ConfigMap is mounted at
+  # `/etc/opsllama/skills/custom` (expecting a `SKILL.md` key).
+  configMapKeys: []
+  # -- Inline skills map (`<skill-name>: "<SKILL.md content>"`). Creates a ConfigMap
+  # and mounts each entry at `/etc/opsllama/skills/<skill-name>/SKILL.md`.
+  inline: {}
+
+mcp:
+  # -- Enable external MCP servers (`OPSLLAMA_ENABLE_MCP=true`).
+  enabled: false
+  # -- Allow MCP tools not annotated as readOnlyHint=true (`OPSLLAMA_MCP_ALLOW_MUTATING=true`).
+  allowMutating: false
+  # -- Existing Secret containing an `mcp.json` key (recommended when server configs
+  # include bearer tokens; takes precedence over configMap and config).
+  secretName: ""
+  # -- Existing ConfigMap containing an `mcp.json` key.
+  configMap: ""
+  # -- Inline `mcp.json` content (chart creates a ConfigMap). Avoid embedding
+  # static secrets here in production; prefer `mcp.secretName`.
+  config: ""
+
+otel:
+  # -- OTLP collector endpoint exported as OPSLLAMA_OTEL_ENDPOINT (e.g. otel-collector:4317).
+  endpoint: ""
+  # -- Disable TLS for OTLP export (`OPSLLAMA_OTEL_INSECURE=true`).
+  insecure: false
+  # -- OTLP protocol (`grpc` or `http/protobuf`), exported as OPSLLAMA_OTEL_PROTOCOL when set.
+  protocol: ""

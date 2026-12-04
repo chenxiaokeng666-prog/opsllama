@@ -28,6 +28,10 @@ spec:
           securityContext:
             {{- toYaml .Values.ollama.bundled.securityContext | nindent 12 }}
           env:
+            # Running as non-root uid 65532 leaves HOME unset or pointing at /;
+            # Ollama needs a writable $HOME/.ollama for its identity keypair.
+            - name: HOME
+              value: /tmp
             # The image defaults its model store to /root/.ollama, which is not
             # writable when running as a non-root user.
             - name: OLLAMA_MODELS
@@ -35,12 +39,30 @@ spec:
           ports:
             - name: http
               containerPort: {{ .Values.ollama.bundled.port }}
+          {{- with .Values.ollama.bundled.readinessProbe }}
+          readinessProbe:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          {{- with .Values.ollama.bundled.livenessProbe }}
+          livenessProbe:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          {{- if .Values.ollama.bundled.resources }}
           resources:
             {{- toYaml .Values.ollama.bundled.resources | nindent 12 }}
+          {{- else if .Values.ollama.bundled.gpu.enabled }}
+          resources:
+            limits:
+              nvidia.com/gpu: 1
+          {{- end }}
           volumeMounts:
+            - name: tmp
+              mountPath: /tmp
             - name: models
               mountPath: {{ .Values.ollama.bundled.modelsPath | quote }}
       volumes:
+        - name: tmp
+          emptyDir: {}
         - name: models
           {{- if .Values.ollama.bundled.persistence.enabled }}
           persistentVolumeClaim:
@@ -48,9 +70,12 @@ spec:
           {{- else }}
           emptyDir: {}
           {{- end }}
-      {{- with .Values.ollama.bundled.nodeSelector }}
+      {{- if .Values.ollama.bundled.nodeSelector }}
       nodeSelector:
-        {{- toYaml . | nindent 8 }}
+        {{- toYaml .Values.ollama.bundled.nodeSelector | nindent 8 }}
+      {{- else if .Values.ollama.bundled.gpu.enabled }}
+      nodeSelector:
+        nvidia.com/gpu.present: "true"
       {{- end }}
       {{- with .Values.ollama.bundled.tolerations }}
       tolerations:

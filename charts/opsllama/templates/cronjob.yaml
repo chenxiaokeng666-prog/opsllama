@@ -1,0 +1,92 @@
+{{- include "opsllama.validate" . -}}
+{{- if .Values.cronjob.enabled -}}
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: {{ include "opsllama.fullname" . }}-check
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "opsllama.labels" . | nindent 4 }}
+    app.kubernetes.io/component: cronjob
+spec:
+  schedule: {{ .Values.cronjob.schedule | quote }}
+  concurrencyPolicy: {{ .Values.cronjob.concurrencyPolicy }}
+  successfulJobsHistoryLimit: {{ .Values.cronjob.successfulJobsHistoryLimit }}
+  failedJobsHistoryLimit: {{ .Values.cronjob.failedJobsHistoryLimit }}
+  jobTemplate:
+    metadata:
+      labels:
+        {{- include "opsllama.cronjob.selectorLabels" . | nindent 8 }}
+        {{- with .Values.controller.podLabels }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+    spec:
+      backoffLimit: {{ .Values.cronjob.backoffLimit }}
+      {{- if .Values.cronjob.activeDeadlineSeconds }}
+      activeDeadlineSeconds: {{ .Values.cronjob.activeDeadlineSeconds }}
+      {{- end }}
+      template:
+        metadata:
+          labels:
+            {{- include "opsllama.cronjob.selectorLabels" . | nindent 12 }}
+            {{- with .Values.controller.podLabels }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          {{- with .Values.controller.podAnnotations }}
+          annotations:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+        spec:
+          restartPolicy: Never
+          serviceAccountName: {{ include "opsllama.serviceAccountName" . }}
+          {{- with .Values.imagePullSecrets }}
+          imagePullSecrets:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          securityContext:
+            {{- toYaml .Values.controller.podSecurityContext | nindent 12 }}
+          containers:
+            - name: opsllama
+              image: {{ include "opsllama.image" . }}
+              imagePullPolicy: {{ .Values.image.pullPolicy }}
+              args:
+                {{- if .Values.cronjob.task }}
+                - {{ .Values.cronjob.task | quote }}
+                {{- end }}
+                {{- range .Values.cronjob.args }}
+                - {{ . | quote }}
+                {{- end }}
+              securityContext:
+                {{- toYaml .Values.controller.securityContext | nindent 16 }}
+              env:
+                {{- include "opsllama.containerEnv" . | nindent 16 }}
+              {{- $secretEnv := eq .Values.serviceAccount.identity "secret" }}
+              {{- if or $secretEnv .Values.controller.extraEnvFrom }}
+              envFrom:
+                {{- if $secretEnv }}
+                - secretRef:
+                    name: {{ .Values.serviceAccount.awsCredentialsSecret }}
+                {{- end }}
+                {{- with .Values.controller.extraEnvFrom }}
+                {{- toYaml . | nindent 16 }}
+                {{- end }}
+              {{- end }}
+              resources:
+                {{- toYaml .Values.controller.resources | nindent 16 }}
+              volumeMounts:
+                {{- include "opsllama.containerVolumeMounts" . | nindent 16 }}
+          volumes:
+            {{- include "opsllama.podVolumes" . | nindent 12 }}
+          {{- with .Values.controller.nodeSelector }}
+          nodeSelector:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          {{- with .Values.controller.tolerations }}
+          tolerations:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          {{- with .Values.controller.affinity }}
+          affinity:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+{{- end }}

@@ -1,7 +1,18 @@
 opsllama {{ .Chart.AppVersion }} has been installed as release {{ .Release.Name }} in namespace {{ .Release.Namespace }}.
 
+ServiceAccount: {{ include "opsllama.serviceAccountName" . }} (identity: {{ .Values.serviceAccount.identity }})
+{{- if .Values.controller.enabled }}
 Controller Deployment: {{ include "opsllama.fullname" . }}-controller
-ServiceAccount:        {{ include "opsllama.serviceAccountName" . }} (identity: {{ .Values.serviceAccount.identity }})
+{{- end }}
+{{- if .Values.cronjob.enabled }}
+Diagnostic CronJob:    {{ include "opsllama.fullname" . }}-check (schedule: {{ .Values.cronjob.schedule | quote }})
+{{- end }}
+{{- if and (not .Values.controller.enabled) (not .Values.cronjob.enabled) }}
+
+Workloads: ServiceAccount and RBAC only (controller.enabled=false, cronjob.enabled=false).
+  To run scheduled in-cluster diagnostics, enable the CronJob:
+    helm upgrade {{ .Release.Name }} ... --set cronjob.enabled=true
+{{- end }}
 
 Ollama:
 {{- if eq .Values.ollama.mode "bundled" }}
@@ -13,8 +24,14 @@ Ollama:
 RBAC:
 {{- if and .Values.rbac.create .Values.rbac.diagnostic.enabled }}
   - Read-only diagnostic ClusterRole "{{ include "opsllama.fullname" . }}-readonly" is bound (cluster-wide get/list/watch).
+  {{- if .Values.rbac.diagnostic.helm }}
+  - Helm release Secrets read access (`get`/`list` on secrets) is ENABLED.
+  {{- end }}
+  {{- if or .Values.rbac.diagnostic.argocd .Values.rbac.diagnostic.flux .Values.rbac.diagnostic.keda .Values.rbac.diagnostic.karpenter }}
+  - Optional CRD diagnostic access enabled for:{{ if .Values.rbac.diagnostic.argocd }} argocd{{ end }}{{ if .Values.rbac.diagnostic.flux }} flux{{ end }}{{ if .Values.rbac.diagnostic.keda }} keda{{ end }}{{ if .Values.rbac.diagnostic.karpenter }} karpenter{{ end }}
+  {{- end }}
 {{- else }}
-  - Diagnostic ClusterRole is DISABLED — the controller cannot read cluster state.
+  - Diagnostic ClusterRole is DISABLED — the pod cannot read cluster state.
 {{- end }}
 {{- if and .Values.rbac.create .Values.rbac.recovery.enabled }}
   - Recovery Role "{{ include "opsllama.fullname" . }}-recovery" granted in: {{ join ", " .Values.rbac.recovery.namespaces }}
@@ -40,5 +57,12 @@ EKS Pod Identity: create the association out of band, e.g.
 Static credentials sourced from Secret "{{ .Values.serviceAccount.awsCredentialsSecret }}".
 {{- end }}
 
+{{- if .Values.cronjob.enabled }}
+
+Trigger an on-demand diagnostic run now:
+  kubectl --namespace {{ .Release.Namespace }} create job --from=cronjob/{{ include "opsllama.fullname" . }}-check {{ include "opsllama.fullname" . }}-manual-1
+{{- else if .Values.controller.enabled }}
+
 Verify access:
   kubectl --namespace {{ .Release.Namespace }} get deploy {{ include "opsllama.fullname" . }}-controller
+{{- end }}

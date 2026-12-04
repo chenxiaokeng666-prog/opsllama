@@ -1,0 +1,12 @@
+{{- if and .Values.mcp.enabled .Values.mcp.config (not .Values.mcp.secretName) (not .Values.mcp.configMap) -}}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ printf "%s-mcp" (include "opsllama.fullname" .) | trunc 63 | trimSuffix "-" }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "opsllama.labels" . | nindent 4 }}
+data:
+  mcp.json: |-
+{{ .Values.mcp.config | indent 4 }}
+{{- end }}

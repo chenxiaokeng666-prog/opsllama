@@ -307,15 +307,30 @@ jobs:
           # Default values
           helm template opsllama charts/opsllama \
             | kubeconform -strict -summary -kubernetes-version 1.30.0
-          # Full feature surface: IRSA, recovery RBAC, bundled Ollama, AGENTS.md
+          # Full feature surface: IRSA, controller, cronjob, recovery RBAC, diagnostic RBAC, bundled Ollama, AGENTS.md, skills, MCP, OTel
           helm template opsllama charts/opsllama \
+            --set controller.enabled=true \
+            --set 'controller.args={--version}' \
+            --set cronjob.enabled=true \
+            --set model=qwen4:35b-a3b-q4_K_M \
             --set serviceAccount.identity=irsa \
             --set serviceAccount.roleArn=arn:aws:iam::111122223333:role/opsllama \
+            --set rbac.diagnostic.helm=true \
+            --set rbac.diagnostic.argocd=true \
+            --set rbac.diagnostic.flux=true \
+            --set rbac.diagnostic.keda=true \
+            --set rbac.diagnostic.karpenter=true \
             --set rbac.recovery.enabled=true \
             --set 'rbac.recovery.namespaces={payments,checkout}' \
+            --set rbac.recovery.allowRolloutUndo=true \
             --set ollama.mode=bundled \
+            --set ollama.bundled.gpu.enabled=false \
             --set ollama.bundled.persistence.enabled=true \
             --set agentsContent='# rules' \
+            --set 'skills.inline.triage=check endpoints' \
+            --set-json 'mcp={"enabled":true,"config":"{\"mcpServers\":{}}"}' \
+            --set otel.endpoint=otel-collector:4317 \
+            --set otel.insecure=true \
             | kubeconform -strict -summary -kubernetes-version 1.30.0
 
   # ─── SonarQube ──────────────────────────────────────────────────────────────
