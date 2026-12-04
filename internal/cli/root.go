@@ -22,6 +22,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"net"
 	"net/url"
 	"os"
 	"os/signal"
@@ -369,6 +370,7 @@ func runAsk(cmd *cobra.Command, v *viper.Viper, task string) error {
 		logger.Info("loaded secrets file", "path", cfg.SecretsFile)
 	}
 	warnSensitiveFlags(cmd, logger)
+	warnIfExternalOllamaHost(cfg.OllamaHost, logger)
 
 	rc, err := initRunContext(ctx, cfg, runID, instr, tel, logger)
 	if err != nil {
@@ -852,4 +854,32 @@ func warnSensitiveFlags(cmd *cobra.Command, logger *slog.Logger) {
 			}
 		}
 	}
+}
+
+func warnIfExternalOllamaHost(raw string, logger *slog.Logger) {
+	if logger == nil {
+		return
+	}
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" {
+		return
+	}
+	toParse := trimmed
+	if !strings.Contains(toParse, "://") {
+		toParse = "http://" + toParse
+	}
+	u, err := url.Parse(toParse)
+	if err != nil {
+		return
+	}
+	host := strings.ToLower(strings.TrimSpace(u.Hostname()))
+	if host == "" || host == "localhost" {
+		return
+	}
+	if ip := net.ParseIP(host); ip != nil && ip.IsLoopback() {
+		return
+	}
+	isCloud := host == "ollama.com" || strings.HasSuffix(host, ".ollama.com")
+	logger.Warn("using non-local Ollama host; cluster diagnostics and tool outputs leave the local machine",
+		"host", u.Host, "cloud", isCloud)
 }

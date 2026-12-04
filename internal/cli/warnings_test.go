@@ -82,3 +82,37 @@ func TestWarnSensitiveFlags(t *testing.T) {
 		})
 	}
 }
+
+func TestWarnIfExternalOllamaHost(t *testing.T) {
+	tests := []struct {
+		name      string
+		host      string
+		wantWarn  bool
+		wantCloud string
+	}{
+		{name: "empty uses default local", host: "", wantWarn: false},
+		{name: "localhost", host: "http://localhost:11434", wantWarn: false},
+		{name: "loopback ipv4", host: "http://127.0.0.1:11434", wantWarn: false},
+		{name: "loopback ipv6", host: "http://[::1]:11434", wantWarn: false},
+		{name: "bare localhost port", host: "localhost:11434", wantWarn: false},
+		{name: "ollama cloud root", host: "https://ollama.com", wantWarn: true, wantCloud: `"cloud":true`},
+		{name: "ollama cloud api subdomain", host: "https://api.ollama.com", wantWarn: true, wantCloud: `"cloud":true`},
+		{name: "remote private ollama", host: "http://10.0.0.5:11434", wantWarn: true, wantCloud: `"cloud":false`},
+		{name: "bare remote host port", host: "gpu-box.internal:11434", wantWarn: true, wantCloud: `"cloud":false`},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var buf bytes.Buffer
+			logger := slog.New(slog.NewJSONHandler(&buf, &slog.HandlerOptions{Level: slog.LevelWarn}))
+			warnIfExternalOllamaHost(tt.host, logger)
+			output := buf.String()
+			if !tt.wantWarn {
+				require.Empty(t, output)
+				return
+			}
+			require.Contains(t, output, "non-local Ollama host")
+			require.Contains(t, output, tt.wantCloud)
+		})
+	}
+}
