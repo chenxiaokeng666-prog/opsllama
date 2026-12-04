@@ -303,6 +303,31 @@ func TestDescribeNode_Found(t *testing.T) {
 	require.Equal(t, "5.15.0-generic", detail["kernel_version"])
 }
 
+func TestDescribeNode_LabelsAndSecretScrubbing(t *testing.T) {
+	node := makeReadyNode("gpu-node-1")
+	node.Labels = map[string]string{
+		"nvidia.com/gpu.product":     "NVIDIA-A100-SXM4-80GB",
+		"nvidia.com/mig.config":      "all-disabled",
+		"custom.io/leak-check-label": "password=supersecret",
+	}
+	kube := fake.NewSimpleClientset(node)
+	tool := k8stools.DescribeNodeTool{}
+	args, failEnv := tool.Validate([]byte(`{"name":"gpu-node-1"}`))
+	require.Nil(t, failEnv)
+	env, err := tool.Execute(context.Background(), args, makeDeps(kube))
+	require.NoError(t, err)
+	require.Equal(t, tools.OutcomeOK, env.Outcome)
+
+	var detail struct {
+		Labels map[string]string `json:"labels"`
+	}
+	require.NoError(t, json.Unmarshal(env.Data, &detail))
+	require.Equal(t, "NVIDIA-A100-SXM4-80GB", detail.Labels["nvidia.com/gpu.product"])
+	require.Equal(t, "all-disabled", detail.Labels["nvidia.com/mig.config"])
+	require.NotContains(t, detail.Labels["custom.io/leak-check-label"], "supersecret")
+	require.Contains(t, detail.Labels["custom.io/leak-check-label"], "[REDACTED]")
+}
+
 func TestDescribeNode_NotFound(t *testing.T) {
 	kube := fake.NewSimpleClientset()
 	tool := k8stools.DescribeNodeTool{}

@@ -75,6 +75,7 @@ func RegisterStandard(reg *tools.Registry, opts StandardOptions) {
 	reg.Register(k8stools.GetResourceQuotasTool{})
 	reg.Register(k8stools.ListPendingPVCsTool{})
 	reg.Register(k8stools.CheckEndpointsTool{})
+	reg.Register(k8stools.GPUOverviewTool{})
 	reg.Register(ekstools.ListClustersTool{})
 	reg.Register(ekstools.DescribeClusterTool{})
 	reg.Register(helmtools.ListReleasesTool{})

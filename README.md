@@ -533,6 +533,7 @@ When keys are defined in the secrets file, they automatically override the corre
 - `k8s_top_pods` / `k8s_top_nodes`: Current CPU/Memory utilization.
 - `k8s_get_workload_status`: Health and rollout status for Deployments/DaemonSets/StatefulSets.
 - `k8s_check_endpoints`: Verify service backend health.
+- `k8s_gpu_overview`: Summarize GPU node capacity/allocatable/requested/available, GPU/NFD labels, pending or unhealthy GPU pods, and device-plugin/operator DaemonSets.
 
 ### AWS — diagnostic (opt-in per service; see capability gates below)
 

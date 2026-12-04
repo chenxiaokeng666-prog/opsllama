@@ -40,4 +40,5 @@ var (
 	_ tools.Tool = GetResourceQuotasTool{}
 	_ tools.Tool = ListPendingPVCsTool{}
 	_ tools.Tool = CheckEndpointsTool{}
+	_ tools.Tool = GPUOverviewTool{}
 )

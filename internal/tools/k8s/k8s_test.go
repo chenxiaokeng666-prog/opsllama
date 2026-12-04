@@ -417,6 +417,59 @@ func TestGetPod_IncludesSpecResourcesAndPending(t *testing.T) {
 	require.Equal(t, "200Gi", pend.Containers[0].Requests["memory"])
 }
 
+func TestGetPod_SchedulingAndRuntimeFields(t *testing.T) {
+	rcName := "nvidia"
+	kube := fake.NewSimpleClientset(&corev1.Pod{
+		ObjectMeta: metav1.ObjectMeta{Namespace: "gpu-work", Name: "train-1"},
+		Spec: corev1.PodSpec{
+			RuntimeClassName: &rcName,
+			NodeSelector: map[string]string{
+				"nvidia.com/gpu.product": "NVIDIA-H100-80GB-HBM3",
+			},
+			Tolerations: []corev1.Toleration{{
+				Key:      "nvidia.com/gpu",
+				Operator: corev1.TolerationOpEqual,
+				Value:    "present",
+				Effect:   corev1.TaintEffectNoSchedule,
+			}},
+			Affinity: &corev1.Affinity{
+				NodeAffinity: &corev1.NodeAffinity{},
+			},
+			Containers: []corev1.Container{{
+				Name:  "trainer",
+				Image: "pytorch:latest",
+			}},
+		},
+		Status: corev1.PodStatus{Phase: corev1.PodPending},
+	})
+
+	tool := k8stools.GetPodTool{}
+	args, failEnv := tool.Validate([]byte(`{"namespace":"gpu-work","name":"train-1"}`))
+	require.Nil(t, failEnv)
+	env, err := tool.Execute(context.Background(), args, makeDeps(kube))
+	require.NoError(t, err)
+	require.Equal(t, tools.OutcomeOK, env.Outcome)
+
+	var got struct {
+		RuntimeClassName string            `json:"runtime_class_name"`
+		NodeSelector     map[string]string `json:"node_selector"`
+		Tolerations      []struct {
+			Key      string `json:"key"`
+			Operator string `json:"operator"`
+			Value    string `json:"value"`
+			Effect   string `json:"effect"`
+		} `json:"tolerations"`
+		HasAffinity bool `json:"has_affinity"`
+	}
+	require.NoError(t, json.Unmarshal(env.Data, &got))
+	require.Equal(t, "nvidia", got.RuntimeClassName)
+	require.Equal(t, "NVIDIA-H100-80GB-HBM3", got.NodeSelector["nvidia.com/gpu.product"])
+	require.True(t, got.HasAffinity)
+	require.Len(t, got.Tolerations, 1)
+	require.Equal(t, "nvidia.com/gpu", got.Tolerations[0].Key)
+	require.Equal(t, "NoSchedule", got.Tolerations[0].Effect)
+}
+
 // ─── Validate tests ───────────────────────────────────────────────────────────.
 
 func TestGetPodLogs_DefaultsTo100Lines(t *testing.T) {

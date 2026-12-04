@@ -286,7 +286,7 @@ func (GetPodTool) Name() string { return "k8s_get_pod" }
 
 // Description returns a short summary for the model.
 func (GetPodTool) Description() string {
-	return "Get detailed status of a specific pod including container states and restart info."
+	return "Get detailed status of a specific pod including container states, requests/limits, probes, security_context, runtime_class_name, node_selector, and tolerations."
 }
 
 // Schema returns the JSON Schema for the tool's arguments.
@@ -507,12 +507,39 @@ func podHealthSummary(p *corev1.Pod) *podSummary {
 	return s
 }
 
+type podToleration struct {
+	Key      string `json:"key,omitempty"`
+	Operator string `json:"operator,omitempty"`
+	Value    string `json:"value,omitempty"`
+	Effect   string `json:"effect,omitempty"`
+}
+
+func summarizeTolerations(in []corev1.Toleration) []podToleration {
+	if len(in) == 0 {
+		return nil
+	}
+	out := make([]podToleration, 0, len(in))
+	for _, tol := range in {
+		out = append(out, podToleration{
+			Key:      tools.ScrubRedact(tol.Key),
+			Operator: string(tol.Operator),
+			Value:    tools.ScrubRedact(tol.Value),
+			Effect:   string(tol.Effect),
+		})
+	}
+	return out
+}
+
 type podDetailView struct {
-	Namespace  string     `json:"namespace"`
-	Name       string     `json:"name"`
-	Phase      string     `json:"phase"`
-	NodeName   string     `json:"node_name,omitempty"`
-	Containers []csDetail `json:"containers"`
+	Namespace        string            `json:"namespace"`
+	Name             string            `json:"name"`
+	Phase            string            `json:"phase"`
+	NodeName         string            `json:"node_name,omitempty"`
+	RuntimeClassName string            `json:"runtime_class_name,omitempty"`
+	NodeSelector     map[string]string `json:"node_selector,omitempty"`
+	Tolerations      []podToleration   `json:"tolerations,omitempty"`
+	HasAffinity      bool              `json:"has_affinity,omitempty"`
+	Containers       []csDetail        `json:"containers"`
 }
 
 type containerSecCtx struct {
@@ -543,10 +570,16 @@ type csDetail struct {
 
 func podDetail(p *corev1.Pod) podDetailView {
 	v := podDetailView{
-		Namespace: p.Namespace,
-		Name:      p.Name,
-		Phase:     string(p.Status.Phase),
-		NodeName:  p.Spec.NodeName,
+		Namespace:    p.Namespace,
+		Name:         p.Name,
+		Phase:        string(p.Status.Phase),
+		NodeName:     p.Spec.NodeName,
+		NodeSelector: scrubbedStringMap(p.Spec.NodeSelector),
+		Tolerations:  summarizeTolerations(p.Spec.Tolerations),
+		HasAffinity:  p.Spec.Affinity != nil,
+	}
+	if p.Spec.RuntimeClassName != nil {
+		v.RuntimeClassName = *p.Spec.RuntimeClassName
 	}
 
 	statuses := make(map[string]corev1.ContainerStatus, len(p.Status.ContainerStatuses)+len(p.Status.InitContainerStatuses))

@@ -146,6 +146,11 @@ func TestClusterRouting_InvalidName_Validate(t *testing.T) {
 			raw:  json.RawMessage(`{"cluster":"-bad"}`),
 		},
 		{
+			name: "GPUOverview",
+			tool: k8stools.GPUOverviewTool{},
+			raw:  json.RawMessage(`{"cluster":"-bad"}`),
+		},
+		{
 			name: "RolloutRestart",
 			tool: k8stools.RolloutRestartTool{},
 			raw:  json.RawMessage(`{"namespace":"default","kind":"Deployment","name":"api","cluster":"-bad"}`),
@@ -306,6 +311,13 @@ func TestClusterRouting_UnknownCluster_Execute(t *testing.T) {
 			fn: func() (tools.Envelope, error) {
 				return k8stools.CheckEndpointsTool{}.Execute(ctx,
 					k8stools.CheckEndpointsArgs{Cluster: "staging"}, deps)
+			},
+		},
+		{
+			name: "GPUOverview",
+			fn: func() (tools.Envelope, error) {
+				return k8stools.GPUOverviewTool{}.Execute(ctx,
+					k8stools.GPUOverviewArgs{Cluster: "staging"}, deps)
 			},
 		},
 		{

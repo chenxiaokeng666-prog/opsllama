@@ -67,6 +67,7 @@ type nodeDetail struct {
 	Name           string            `json:"name"`
 	Ready          bool              `json:"ready"`
 	Conditions     []nodeCondition   `json:"conditions"`
+	Labels         map[string]string `json:"labels,omitempty"`
 	Allocatable    map[string]string `json:"allocatable"`
 	Capacity       map[string]string `json:"capacity"`
 	Taints         []nodeTaint       `json:"taints,omitempty"`
@@ -82,6 +83,17 @@ func resourceMap(rl corev1.ResourceList) map[string]string {
 		m[string(k)] = v.String()
 	}
 	return m
+}
+
+func scrubbedStringMap(in map[string]string) map[string]string {
+	if len(in) == 0 {
+		return nil
+	}
+	out := make(map[string]string, len(in))
+	for k, v := range in {
+		out[tools.ScrubRedact(k)] = tools.ScrubRedact(v)
+	}
+	return out
 }
 
 func nodeConditions(n *corev1.Node) ([]nodeCondition, bool) {
@@ -225,7 +237,7 @@ func (DescribeNodeTool) MaxOutputHint() int { return tools.OutputHintCategoryTru
 
 // Description returns a short summary for the model.
 func (DescribeNodeTool) Description() string {
-	return "Get full detail for a single node: all conditions, capacity, allocatable resources, taints, OS image, architecture, kernel version, and kubelet version."
+	return "Get full detail for a single node: conditions, labels (including GPU/NFD labels such as nvidia.com/gpu.product and driver/CUDA versions), capacity, allocatable resources, taints, OS image, architecture, kernel version, and kubelet version."
 }
 
 // Schema returns the JSON Schema for the tool's arguments.
@@ -267,6 +279,7 @@ func (DescribeNodeTool) Execute(ctx context.Context, args any, deps tools.Deps) 
 		Name:           n.Name,
 		Ready:          ready,
 		Conditions:     conds,
+		Labels:         scrubbedStringMap(n.Labels),
 		Allocatable:    resourceMap(n.Status.Allocatable),
 		Capacity:       resourceMap(n.Status.Capacity),
 		Taints:         nodeTaints(n),

@@ -34,6 +34,7 @@ func TestRegisterStandard_BaselineTools(t *testing.T) {
 		"k8s_get_resource_quotas",
 		"k8s_list_pending_pvcs",
 		"k8s_check_endpoints",
+		"k8s_gpu_overview",
 		"eks_list_clusters",
 		"eks_describe_cluster",
 		"helm_list_releases",
@@ -493,7 +494,7 @@ func TestRegisterStandard_AllGatesEnabled(t *testing.T) {
 	for _, tl := range baseline.All() {
 		baseNames[tl.Name()] = true
 	}
-	require.Len(t, baseline.All(), 26, "ungated baseline tool count changed")
+	require.Len(t, baseline.All(), 27, "ungated baseline tool count changed")
 
 	all := tools.NewRegistry()
 	registry.RegisterStandard(all, registry.StandardOptions{
