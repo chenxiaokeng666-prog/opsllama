@@ -100,16 +100,35 @@ func listMetrics(ctx context.Context, a ListMetricsArgs, deps tools.Deps) (tools
 		}
 	}
 
+	// Mimir, Thanos, Cortex, and OTLP remote-write pipelines often leave
+	// /api/v1/metadata empty because metrics are pushed rather than scraped.
+	// Fall back to __name__ label values so discovery still works there.
+	usedFallback := false
+	if len(meta) == 0 {
+		now := deps.Clock.Now()
+		start := now.Add(-lookbackWindow)
+		if vals, _, lvErr := deps.Prometheus.LabelValues(tctx, "__name__", nil, start, now); lvErr == nil {
+			usedFallback = true
+			for _, v := range vals {
+				name := string(v)
+				if filter != "" && !strings.Contains(strings.ToLower(name), filter) {
+					continue
+				}
+				rows = append(rows, metricRow{Name: tools.ScrubRedact(name)})
+			}
+		}
+	}
+
 	// Stable ordering so the model gets consistent output.
 	sort.Slice(rows, func(i, j int) bool { return rows[i].Name < rows[j].Name })
 
 	// Apply limit and detect truncation.
-	// For unfiltered requests the server was already capped at a.Limit; if it
-	// returned exactly a.Limit rows Prometheus may have had more — treat as
-	// truncated so the model knows the list could be incomplete.
-	// For filtered requests the server returned everything and we truncate
-	// locally, so len(rows) > a.Limit is the correct check there.
-	truncated := filter == "" && len(rows) >= a.Limit
+	// For unfiltered Metadata requests the server was already capped at a.Limit;
+	// if it returned exactly a.Limit rows Prometheus may have had more — treat
+	// as truncated so the model knows the list could be incomplete.
+	// For filtered requests or LabelValues fallback we received everything and
+	// truncate locally, so len(rows) > a.Limit is the correct check there.
+	truncated := filter == "" && !usedFallback && len(rows) >= a.Limit
 	if len(rows) > a.Limit {
 		rows = rows[:a.Limit]
 		truncated = true

@@ -1379,6 +1379,25 @@ func TestListMetrics_TruncatedByLimit(t *testing.T) {
 	require.Contains(t, result.Summary, "limited to 2")
 }
 
+func TestListMetrics_FallbackToLabelValues(t *testing.T) {
+	_, api := newPromServer(t, map[string][]byte{
+		"/api/v1/metadata":              successJSON(map[string]any{}),
+		"/api/v1/label/__name__/values": successJSON([]string{"http_requests_total", "http_request_duration_seconds_max", "up"}),
+	})
+
+	all := runTool(t, prometheustools.ListMetricsTool{}, map[string]any{}, depsWithPrometheus(t, api))
+	require.Equal(t, tools.OutcomeOK, all.Outcome)
+	require.Contains(t, all.Summary, "3 metric(s) found")
+	require.Contains(t, string(all.Data), "http_requests_total")
+	require.Contains(t, string(all.Data), "up")
+
+	filtered := runTool(t, prometheustools.ListMetricsTool{}, map[string]any{"filter": "http"}, depsWithPrometheus(t, api))
+	require.Equal(t, tools.OutcomeOK, filtered.Outcome)
+	require.Contains(t, filtered.Summary, `2 metric(s) found matching "http"`)
+	require.Contains(t, string(filtered.Data), "http_requests_total")
+	require.NotContains(t, string(filtered.Data), `"up"`)
+}
+
 func TestGetLabelNames_Truncated(t *testing.T) {
 	// Covers discovery.go: truncated path in GetLabelNames.Execute.
 	_, api := newPromServer(t, map[string][]byte{
