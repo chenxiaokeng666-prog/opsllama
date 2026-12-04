@@ -50,6 +50,9 @@ type Result struct {
 	// MetricsAvailable is true if the metrics.k8s.io API group is reachable.
 	MetricsAvailable bool `json:"metrics_available"`
 
+	// PrometheusAvailable is true when Prometheus diagnostics (--enable-prometheus) are configured.
+	PrometheusAvailable bool `json:"prometheus_available,omitempty"`
+
 	// APIServerVersion is the Kubernetes server version string for the primary cluster.
 	APIServerVersion string `json:"api_server_version,omitempty"`
 
@@ -83,13 +86,14 @@ func (Tool) Validate(_ json.RawMessage) (any, *tools.Envelope) { return struct{}
 // Execute runs the tool and returns an envelope.
 func (Tool) Execute(ctx context.Context, _ any, deps tools.Deps) (tools.Envelope, error) {
 	result := Result{
-		Cluster:          deps.Target.Cluster,
-		Region:           deps.Target.Region,
-		Profile:          deps.Target.Profile,
-		Namespace:        coalesceNS(deps.Target.Namespace),
-		AWSOk:            deps.AWS != nil,
-		Source:           resolveSource(deps),
-		APIServerVersion: discoverAPIServerVersion(ctx, deps),
+		Cluster:             deps.Target.Cluster,
+		Region:              deps.Target.Region,
+		Profile:             deps.Target.Profile,
+		Namespace:           coalesceNS(deps.Target.Namespace),
+		AWSOk:               deps.AWS != nil,
+		PrometheusAvailable: deps.Prometheus != nil,
+		Source:              resolveSource(deps),
+		APIServerVersion:    discoverAPIServerVersion(ctx, deps),
 	}
 
 	available, err := probeMetricsAvailability(ctx, deps)
@@ -184,12 +188,16 @@ func buildSummary(r Result) string {
 	if ns == "(all)" {
 		ns = "all namespaces"
 	}
-	if len(r.Clusters) > 1 {
-		return fmt.Sprintf("Target: source=%s clusters=%d region=%q namespace=%s metrics=%v primary-api=%s",
-			r.Source, len(r.Clusters), r.Region, ns, r.MetricsAvailable, r.APIServerVersion)
+	promSuffix := ""
+	if r.PrometheusAvailable {
+		promSuffix = " prometheus=true"
 	}
-	return fmt.Sprintf("Target: source=%s cluster=%q region=%q namespace=%s metrics=%v api=%s",
-		r.Source, r.Cluster, r.Region, ns, r.MetricsAvailable, r.APIServerVersion)
+	if len(r.Clusters) > 1 {
+		return fmt.Sprintf("Target: source=%s clusters=%d region=%q namespace=%s metrics=%v%s primary-api=%s",
+			r.Source, len(r.Clusters), r.Region, ns, r.MetricsAvailable, promSuffix, r.APIServerVersion)
+	}
+	return fmt.Sprintf("Target: source=%s cluster=%q region=%q namespace=%s metrics=%v%s api=%s",
+		r.Source, r.Cluster, r.Region, ns, r.MetricsAvailable, promSuffix, r.APIServerVersion)
 }
 
 func coalesceNS(ns string) string {

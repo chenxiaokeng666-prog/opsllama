@@ -20,6 +20,8 @@ import (
 	"errors"
 	"testing"
 
+	promapi "github.com/prometheus/client_golang/api"
+	prometheusv1 "github.com/prometheus/client_golang/api/prometheus/v1"
 	"github.com/stretchr/testify/require"
 	"k8s.io/apimachinery/pkg/runtime"
 	version "k8s.io/apimachinery/pkg/version"
@@ -341,4 +343,28 @@ func TestTargetPreflight_MultiCluster_KubernetesNullOrError(t *testing.T) {
 	}
 	require.Empty(t, stagingInfo.APIServerVersion)
 	require.NotEmpty(t, devInfo.Error)
+}
+
+func TestTargetPreflight_PrometheusAvailable(t *testing.T) {
+	c, err := promapi.NewClient(promapi.Config{Address: "http://127.0.0.1:9090"})
+	require.NoError(t, err)
+
+	deps := tools.Deps{
+		Kube:       k8sfake.NewSimpleClientset(),
+		Prometheus: prometheusv1.NewAPI(c),
+		State:      &tools.ToolState{},
+		Target:     tools.Target{Namespace: "sre-prom"},
+	}
+	tool := preflight.Tool{}
+	args, _ := tool.Validate(nil)
+	env, err := tool.Execute(context.Background(), args, deps)
+	require.NoError(t, err)
+	require.Equal(t, tools.OutcomeOK, env.Outcome)
+	require.Contains(t, env.Summary, "metrics=false")
+	require.Contains(t, env.Summary, "prometheus=true")
+
+	var result preflight.Result
+	require.NoError(t, json.Unmarshal(env.Data, &result))
+	require.False(t, result.MetricsAvailable)
+	require.True(t, result.PrometheusAvailable)
 }
