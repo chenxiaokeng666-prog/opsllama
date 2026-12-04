@@ -18,6 +18,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"sync"
 	"time"
 
 	"github.com/sony/gobreaker/v2"
@@ -79,6 +80,28 @@ type Breakers struct {
 	MSK *gobreaker.CircuitBreaker[any]
 	// Lambda bounds AWS Lambda API usage (e.g., GetFunction, ListEventSourceMappings). Lambda metric and log queries route through the shared CloudWatch breaker instead.
 	Lambda *gobreaker.CircuitBreaker[any]
+
+	mcpMu sync.Mutex
+	mcp   map[string]*gobreaker.CircuitBreaker[any]
+}
+
+// ForMCP returns the circuit breaker scoped to the named MCP server,
+// creating one lazily on first use.
+func (b *Breakers) ForMCP(server string) *gobreaker.CircuitBreaker[any] {
+	if b == nil {
+		return nil
+	}
+	b.mcpMu.Lock()
+	defer b.mcpMu.Unlock()
+	if b.mcp == nil {
+		b.mcp = make(map[string]*gobreaker.CircuitBreaker[any])
+	}
+	if cb, ok := b.mcp[server]; ok {
+		return cb
+	}
+	cb := newBreaker("mcp:"+server, 3, 20*time.Second)
+	b.mcp[server] = cb
+	return cb
 }
 
 // NewBreakers creates a default set of dependency circuit breakers.
