@@ -607,6 +607,8 @@ All gates are **off by default**. The AWS service gates (`--enable-cloudwatch` t
 | `--enable-keda` | `OPSLLAMA_ENABLE_KEDA` | `false` | KEDA ScaledObject/ScaledJob tools |
 | `--enable-karpenter` | `OPSLLAMA_ENABLE_KARPENTER` | `false` | Karpenter NodePool/NodeClaim tools |
 | `--enable-prometheus` | `OPSLLAMA_ENABLE_PROMETHEUS` | `false` | 7 Prometheus tools (requires `--prometheus-url`) |
+| `--enable-mcp` | `OPSLLAMA_ENABLE_MCP` | `false` | External MCP server tools from `--mcp-config` (`mcp_<server>_<tool>`) |
+| `--mcp-allow-mutating` | `OPSLLAMA_MCP_ALLOW_MUTATING` | `false` | Allow non-read-only MCP tools (requires `--enable-mcp`) |
 | `--enable-datadog` | `OPSLLAMA_ENABLE_DATADOG` | `false` | Datadog tools (requires `--datadog-url` and `--datadog-headers`) |
 | `--enable-newrelic` | `OPSLLAMA_ENABLE_NEWRELIC` | `false` | NewRelic tools (requires `--newrelic-url` and `--newrelic-headers`) |
 | `--enable-cloudwatch` | `OPSLLAMA_ENABLE_CLOUDWATCH` | `false` | CloudWatch metrics/alarms/logs, DynamoDB, and ELBv2 tools (`cloudwatch_*`, `dynamodb_*`, `elbv2_*`) |
@@ -731,6 +733,39 @@ re-signs even a version that already verifies.
 ## Skills (`SKILL.md` runbooks)
 
 opsllama automatically discovers `<name>/SKILL.md` runbooks under `.opsllama/skills` and `~/.config/opsllama/skills` (plus any comma-separated directories passed via `--skills-dir` / `OPSLLAMA_SKILLS_DIR`). Discovered skill names and descriptions are injected into the system prompt, and the agent loads the matching runbook on demand using the `read_skill` tool.
+
+---
+
+## MCP Servers (Model Context Protocol)
+
+opsllama can connect to external MCP servers over **Streamable HTTP** or local **stdio** subprocesses when explicitly enabled with `--enable-mcp`. By default, MCP tools not annotated `readOnlyHint: true` are skipped unless allowed per server (`"allowMutating": true`) or globally (`--mcp-allow-mutating`).
+
+Create `.opsllama/mcp.json` (or `~/.config/opsllama/mcp.json`, or pass `--mcp-config <path>`):
+
+```json
+{
+  "mcpServers": {
+    "grafana": {
+      "url": "http://localhost:8000/mcp",
+      "headers": {
+        "Authorization": "Bearer <token>"
+      }
+    },
+    "custom-runbook": {
+      "command": "/usr/local/bin/my-mcp-server",
+      "args": ["--readonly"]
+    }
+  }
+}
+```
+
+Then run opsllama with `--enable-mcp`:
+
+```bash
+opsllama "Correlate pod failures with Grafana logs" --namespace payments --enable-mcp
+```
+
+All MCP tool responses pass through opsllama's secret scrubber, byte-budget truncation, and per-server circuit breakers.
 
 ---
 

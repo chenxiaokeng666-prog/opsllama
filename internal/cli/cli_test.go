@@ -301,6 +301,7 @@ func TestRootCmd_HasRequiredFlags(t *testing.T) {
 		"num-ctx", "temperature", "top-k", "top-p", "repeat-penalty", "seed",
 		"cluster", "region", "profile", "kubeconfig", "context", "namespace",
 		"enable-rollout-restart", "enable-rollout-undo", "enable-argocd", "enable-flux", "enable-keda", "enable-helm-rollback", "enable-helm-rollback-delete-stale",
+		"enable-mcp", "mcp-config", "mcp-allow-mutating",
 		"instructions", "skills-dir",
 		"json", "audit-file", "log-format", "log-level", "log-file", "log-tool-bodies",
 		"otel-endpoint", "otel-insecure", "otel-protocol", "otel-headers", "otel-sample-ratio", "proxy",

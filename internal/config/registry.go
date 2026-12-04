@@ -121,6 +121,9 @@ var baseFields = []Field{
 	// Observability
 	{Key: "enable-prometheus", Kind: KindBool, Default: false, Group: groupObservability, Desc: "Enable Prometheus tools (off by default)"},
 	{Key: "prometheus-url", Kind: KindString, Default: "", Group: groupObservability, Desc: "Prometheus base URL, e.g. http://prometheus.monitoring.svc:9090 (required with --enable-prometheus)"},
+	{Key: "enable-mcp", Kind: KindBool, Default: false, Group: groupObservability, Desc: "Enable external MCP servers defined in --mcp-config (off by default)"},
+	{Key: "mcp-config", Kind: KindString, Default: "", Group: groupObservability, Desc: "Path to MCP servers JSON/YAML config (default: auto-discover .opsllama/mcp.json and ~/.config/opsllama/mcp.json)"},
+	{Key: "mcp-allow-mutating", Kind: KindBool, Default: false, Group: groupObservability, Desc: "Allow registering MCP tools not annotated read-only (off by default; requires --enable-mcp)"},
 	{Key: "enable-datadog", Kind: KindBool, Default: false, Group: groupObservability, Desc: "Enable Datadog tools: datadog_query_metrics, datadog_list_monitors (off by default)"},
 	{Key: "datadog-url", Kind: KindString, Default: "https://api.datadoghq.com", Group: groupObservability, Desc: "Datadog API base URL"},
 	{Key: "datadog-headers", Kind: KindString, Default: "", Group: groupObservability, Desc: "Comma-separated key=value headers for Datadog API authentication", Secret: true},

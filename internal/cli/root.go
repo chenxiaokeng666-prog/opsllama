@@ -40,6 +40,7 @@ import (
 	"github.com/devops-thiago/opsllama/internal/audit"
 	"github.com/devops-thiago/opsllama/internal/build"
 	"github.com/devops-thiago/opsllama/internal/clients"
+	mcpclient "github.com/devops-thiago/opsllama/internal/clients/mcp"
 	"github.com/devops-thiago/opsllama/internal/config"
 	"github.com/devops-thiago/opsllama/internal/guard"
 	"github.com/devops-thiago/opsllama/internal/httpproxy"
@@ -51,6 +52,7 @@ import (
 	"github.com/devops-thiago/opsllama/internal/skills"
 	"github.com/devops-thiago/opsllama/internal/telemetry"
 	"github.com/devops-thiago/opsllama/internal/tools"
+	mcptools "github.com/devops-thiago/opsllama/internal/tools/mcp"
 
 	"github.com/google/uuid"
 )
@@ -156,6 +158,8 @@ func registerFlags(root *cobra.Command) {
 		{"enable-keda", "Enable keda_list_scaledobjects, keda_list_scaledjobs, and keda_get_scaledobject tools (off by default)"},
 		{"enable-karpenter", "Enable karpenter_list_nodepools, karpenter_list_nodeclaims and karpenter_get_nodepool tools (off by default)"},
 		{"enable-prometheus", "Enable Prometheus tools: list_metrics, get_label_names, get_label_values, list_alerts, list_rules, query, query_range (off by default)"},
+		{"enable-mcp", "Enable external MCP servers defined in --mcp-config (off by default)"},
+		{"mcp-allow-mutating", "Allow registering MCP tools not annotated read-only (off by default; requires --enable-mcp)"},
 		{"enable-datadog", "Enable Datadog tools: datadog_query_metrics, datadog_list_monitors (off by default)"},
 		{"enable-newrelic", "Enable NewRelic tools: newrelic_nrql_query (off by default)"},
 		{"enable-cloudwatch", "Enable AWS CloudWatch and DynamoDB diagnostic tools: cloudwatch_*, dynamodb_*; requires --region and AWS credentials (off by default)"},
@@ -173,6 +177,7 @@ func registerFlags(root *cobra.Command) {
 
 	f.String("instructions", "", "Path to an agent instruction file (default: auto-discover OLLAMA.md, CLAUDE.md, GEMINI.md, AGENTS.md, AGENT.md)")
 	f.String("skills-dir", "", "Comma-separated directories containing <name>/SKILL.md runbook skills (auto-discovers .opsllama/skills and ~/.config/opsllama/skills)")
+	f.String("mcp-config", "", "Path to MCP servers JSON/YAML config (default: auto-discover .opsllama/mcp.json and ~/.config/opsllama/mcp.json)")
 
 	f.Bool("json", false, "Output final report as JSON")
 	f.String("audit-file", "", "Optional JSONL audit file path (also written to stderr)")
@@ -238,6 +243,7 @@ type runContext struct {
 	deps         tools.Deps
 	auditWriter  *audit.Writer
 	jobStore     tools.AsyncJobStore // may be nil
+	mcpManager   *mcpclient.Manager  // may be nil
 	systemPrompt string
 }
 
@@ -292,6 +298,16 @@ func initRunContext(
 		logger.Info("skills loaded", "count", skillCatalog.Len())
 	}
 
+	var mcpMgr *mcpclient.Manager
+	if cfg.EnableMCP {
+		var merr error
+		mcpMgr, merr = connectMCPServers(ctx, cfg, reg, logger)
+		if merr != nil {
+			_ = auditWriter.Close()
+			return nil, merr
+		}
+	}
+
 	// Only create the async job store when an async-capable tool is enabled.
 	// initJobStore is non-fatal: errors are logged and nil is returned so the
 	// run continues in synchronous mode.
@@ -316,6 +332,9 @@ func initRunContext(
 		if jobStore != nil {
 			jobStore.Close()
 		}
+		if mcpMgr != nil {
+			_ = mcpMgr.Close()
+		}
 		return nil, err
 	}
 
@@ -325,6 +344,7 @@ func initRunContext(
 		deps:         deps,
 		auditWriter:  auditWriter,
 		jobStore:     jobStore,
+		mcpManager:   mcpMgr,
 		systemPrompt: appendSkillsPrompt(buildSystemPrompt(prompt.SystemPrompt, instr), skillCatalog),
 	}, nil
 }
@@ -399,6 +419,13 @@ func runAsk(cmd *cobra.Command, v *viper.Viper, task string) error {
 	}()
 	if rc.jobStore != nil {
 		defer rc.jobStore.Close()
+	}
+	if rc.mcpManager != nil {
+		defer func() {
+			if cerr := rc.mcpManager.Close(); cerr != nil {
+				logger.Error("mcp close", "error", cerr)
+			}
+		}()
 	}
 
 	runCfg := agentpkg.RunConfig{
@@ -666,6 +693,33 @@ func buildSystemPrompt(base string, instr *instructions.File) string {
 		return base
 	}
 	return base + "\n\n## Project Instructions\n\n" + body
+}
+
+func connectMCPServers(
+	ctx context.Context,
+	cfg *config.Config,
+	reg *tools.Registry,
+	logger *slog.Logger,
+) (*mcpclient.Manager, error) {
+	path, err := mcpclient.ResolveConfigPath(cfg.MCPConfig)
+	if err != nil {
+		return nil, err
+	}
+	if path == "" {
+		return nil, fmt.Errorf("mcp: --enable-mcp set but no config found at %s (pass --mcp-config <path>)",
+			strings.Join(mcpclient.DefaultConfigPaths(), ", "))
+	}
+	servers, err := mcpclient.LoadConfig(path)
+	if err != nil {
+		return nil, err
+	}
+	mgr, err := mcpclient.Connect(ctx, servers, cfg.ProxyURL, logger)
+	if err != nil {
+		return nil, err
+	}
+	registered := mcptools.RegisterTools(reg, mgr, mgr.Tools(), cfg.MCPAllowMutating, logger)
+	logger.Info("mcp tools registered", "count", registered, "config", path)
+	return mgr, nil
 }
 
 func appendSkillsPrompt(base string, catalog *skills.Catalog) string {

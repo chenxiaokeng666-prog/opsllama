@@ -147,6 +147,10 @@ type Config struct {
 	SecretsFileErr error
 	SkillsDir      string
 
+	EnableMCP        bool
+	MCPConfig        string
+	MCPAllowMutating bool
+
 	JSONOutput    bool
 	AuditFile     string
 	LogFormat     string
@@ -251,6 +255,10 @@ func Parse(v *viper.Viper) *Config {
 		SecretsFile:    v.GetString("secrets-file"),
 		SecretsFileErr: secretsErr,
 		SkillsDir:      v.GetString("skills-dir"),
+
+		EnableMCP:        v.GetBool("enable-mcp"),
+		MCPConfig:        strings.TrimSpace(v.GetString("mcp-config")),
+		MCPAllowMutating: v.GetBool("mcp-allow-mutating"),
 
 		JSONOutput:    v.GetBool("json"),
 		AuditFile:     v.GetString("audit-file"),
@@ -420,6 +428,9 @@ func (c *Config) validateInference(errs *[]string) {
 func (c *Config) validateCapabilities(errs *[]string) {
 	if c.EnableHelmRollbackDeleteStale && !c.EnableHelmRollback {
 		*errs = append(*errs, "--enable-helm-rollback-delete-stale requires --enable-helm-rollback")
+	}
+	if c.MCPAllowMutating && !c.EnableMCP {
+		*errs = append(*errs, "--mcp-allow-mutating requires --enable-mcp")
 	}
 }
 
