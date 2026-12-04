@@ -19,6 +19,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 
@@ -1244,3 +1246,54 @@ func TestHelmRollbackExecute_DeleteStale_ApiVersionChangeNotStale(t *testing.T) 
 	require.NoError(t, seedReleaseWithManifests(store, "default", "app", keepDeploymentV1beta1Manifest, keepDeploymentV1Manifest))
 	runDeleteStaleAndAssertEmpty(t, store)
 }
+
+type restMapperCtxKey struct{}
+
+func TestHelmRollback_BuildRESTMapperPropagatesContext(t *testing.T) {
+	store := newMemStore()
+	require.NoError(t, seedReleaseWithManifest(store, "default", "app", configMapManifest))
+	helmtools.SetHelmStoreFn(inMemoryStoreFn(store))
+	t.Cleanup(helmtools.ResetHelmStoreFn)
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch r.URL.Path {
+		case "/api":
+			_, _ = w.Write([]byte(`{"kind":"APIVersions","versions":["v1"]}`))
+		case "/api/v1":
+			_, _ = w.Write([]byte(`{"kind":"APIResourceList","groupVersion":"v1","resources":[{"name":"configmaps","namespaced":true,"kind":"ConfigMap","verbs":["get","patch","create","delete"]}]}`))
+		case "/apis":
+			_, _ = w.Write([]byte(`{"kind":"APIGroupList","apiVersion":"v1","groups":[]}`))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer srv.Close()
+
+	var seenCtx any
+	deps := makeHelmDeps(nil)
+	deps.Dynamic = newAcceptAllDynamic()
+	deps.RESTConfig = &rest.Config{
+		Host: srv.URL,
+		WrapTransport: func(rt http.RoundTripper) http.RoundTripper {
+			return roundTripFunc(func(req *http.Request) (*http.Response, error) {
+				if seenCtx == nil {
+					seenCtx = req.Context().Value(restMapperCtxKey{})
+				}
+				return rt.RoundTrip(req)
+			})
+		},
+	}
+
+	args, _ := helmtools.RollbackTool{}.Validate(json.RawMessage(`{"namespace":"default","release":"app"}`))
+	ctx := context.WithValue(context.Background(), restMapperCtxKey{}, "trace-mapper-99")
+
+	result, err := helmtools.RollbackTool{}.Execute(ctx, args, deps)
+	require.NoError(t, err)
+	require.Equal(t, tools.OutcomeOK, result.Outcome)
+	require.Equal(t, "trace-mapper-99", seenCtx)
+}
+
+type roundTripFunc func(*http.Request) (*http.Response, error)
+
+func (f roundTripFunc) RoundTrip(req *http.Request) (*http.Response, error) { return f(req) }

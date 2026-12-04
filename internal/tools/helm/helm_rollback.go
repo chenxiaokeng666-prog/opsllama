@@ -21,6 +21,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net/http"
 	"sort"
 	"strings"
 
@@ -39,6 +40,7 @@ import (
 	"k8s.io/client-go/discovery"
 	memorycache "k8s.io/client-go/discovery/cached/memory"
 	typedcorev1 "k8s.io/client-go/kubernetes/typed/core/v1"
+	"k8s.io/client-go/rest"
 	"k8s.io/client-go/restmapper"
 
 	"github.com/devops-thiago/opsllama/internal/audit"
@@ -123,7 +125,7 @@ func (RollbackTool) applyManifestIfNotEmpty(ctx context.Context, manifest string
 		return tools.Envelope{}, nil
 	}
 
-	mapper, mapperEnv, mapperErr := resolveRESTMapper(deps)
+	mapper, mapperEnv, mapperErr := resolveRESTMapper(ctx, deps)
 	if mapperErr != nil {
 		return mapperEnv, mapperErr
 	}
@@ -139,12 +141,12 @@ func (RollbackTool) applyManifestIfNotEmpty(ctx context.Context, manifest string
 // resolveRESTMapper verifies the dynamic client is available and builds a REST
 // mapper. On failure it returns an error envelope alongside the error so callers
 // can return both directly.
-func resolveRESTMapper(deps tools.Deps) (apimeta.RESTMapper, tools.Envelope, error) {
+func resolveRESTMapper(ctx context.Context, deps tools.Deps) (apimeta.RESTMapper, tools.Envelope, error) {
 	if deps.Dynamic == nil {
 		err := errors.New("kubernetes dynamic client unavailable")
 		return nil, tools.Envelope{Outcome: tools.OutcomeError, Summary: err.Error(), Error: err.Error()}, err
 	}
-	mapper, mapperErr := buildRESTMapper(deps)
+	mapper, mapperErr := buildRESTMapperForCtx(ctx, deps)
 	if mapperErr != nil {
 		return nil, tools.Envelope{Outcome: tools.OutcomeError, Summary: fmt.Sprintf("build REST mapper: %v", mapperErr), Error: mapperErr.Error()}, mapperErr
 	}
@@ -200,7 +202,7 @@ func (t RollbackTool) pruneStaleResources(ctx context.Context, deps tools.Deps, 
 		return tools.Envelope{}, nil
 	}
 
-	mapper, mapperEnv, mapperErr := resolveRESTMapper(deps)
+	mapper, mapperEnv, mapperErr := resolveRESTMapper(ctx, deps)
 	if mapperErr != nil {
 		return mapperEnv, mapperErr
 	}
@@ -350,16 +352,32 @@ func (c *ctxSecretInterface) List(ctx context.Context, opts metav1.ListOptions) 
 	return c.SecretInterface.List(c.effectiveCtx(ctx), opts)
 }
 
-// buildRESTMapper creates a REST mapper from the configured REST config.
-// Overridden in tests via export_test.go.
-var buildRESTMapper = defaultBuildRESTMapper
+// buildRESTMapperOverride overrides the REST mapper builder in tests via export_test.go.
+var buildRESTMapperOverride func(tools.Deps) (apimeta.RESTMapper, error)
 
-func defaultBuildRESTMapper(deps tools.Deps) (apimeta.RESTMapper, error) {
+func buildRESTMapperForCtx(ctx context.Context, deps tools.Deps) (apimeta.RESTMapper, error) {
+	if buildRESTMapperOverride != nil {
+		return buildRESTMapperOverride(deps)
+	}
+	return defaultBuildRESTMapper(ctx, deps)
+}
+
+func defaultBuildRESTMapper(ctx context.Context, deps tools.Deps) (apimeta.RESTMapper, error) {
 	var dc discovery.DiscoveryInterface
 	switch {
 	case deps.RESTConfig != nil:
+		cfg := rest.CopyConfig(deps.RESTConfig)
+		if ctx != nil {
+			prevWrap := cfg.WrapTransport
+			cfg.WrapTransport = func(rt http.RoundTripper) http.RoundTripper {
+				if prevWrap != nil {
+					rt = prevWrap(rt)
+				}
+				return &ctxRoundTripper{ctx: ctx, base: rt}
+			}
+		}
 		var err error
-		dc, err = discovery.NewDiscoveryClientForConfig(deps.RESTConfig)
+		dc, err = discovery.NewDiscoveryClientForConfig(cfg)
 		if err != nil {
 			return nil, err
 		}
@@ -369,6 +387,22 @@ func defaultBuildRESTMapper(deps tools.Deps) (apimeta.RESTMapper, error) {
 		return nil, errors.New("kubernetes client unavailable; ensure cluster connection is established")
 	}
 	return restmapper.NewDeferredDiscoveryRESTMapper(memorycache.NewMemCacheClient(dc)), nil
+}
+
+// ctxRoundTripper attaches ctx to outbound discovery HTTP requests when a
+// client library (such as client-go's cached RESTMapper) does not accept a
+// context argument directly.
+type ctxRoundTripper struct {
+	ctx  context.Context
+	base http.RoundTripper
+}
+
+// RoundTrip clones req with the stored context before delegating to base.
+func (c *ctxRoundTripper) RoundTrip(req *http.Request) (*http.Response, error) {
+	if c.ctx != nil {
+		req = req.Clone(c.ctx)
+	}
+	return c.base.RoundTrip(req)
 }
 
 // findTargetManifest returns the revision number, rendered manifest of the

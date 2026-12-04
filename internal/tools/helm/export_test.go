@@ -18,6 +18,8 @@
 package helm
 
 import (
+	"context"
+
 	apimeta "k8s.io/apimachinery/pkg/api/meta"
 
 	helmstorage "helm.sh/helm/v3/pkg/storage"
@@ -35,11 +37,11 @@ func ResetHelmStoreFn() { helmStoreOverride = nil }
 
 // SetBuildRESTMapperFn overrides the REST mapper factory. Tests only.
 func SetBuildRESTMapperFn(fn func(tools.Deps) (apimeta.RESTMapper, error)) {
-	buildRESTMapper = fn
+	buildRESTMapperOverride = fn
 }
 
 // ResetBuildRESTMapperFn restores the default REST mapper factory. Tests only.
-func ResetBuildRESTMapperFn() { buildRESTMapper = defaultBuildRESTMapper }
+func ResetBuildRESTMapperFn() { buildRESTMapperOverride = nil }
 
 // SetRecordRollbackFn overrides the recordRollback implementation. Tests only.
 func SetRecordRollbackFn(fn func(*helmstorage.Storage, string, int) error) {
@@ -50,7 +52,9 @@ func SetRecordRollbackFn(fn func(*helmstorage.Storage, string, int) error) {
 func ResetRecordRollbackFn() { recordRollbackFn = recordRollback }
 
 // DefaultBuildRESTMapper exposes defaultBuildRESTMapper for direct unit testing.
-var DefaultBuildRESTMapper = defaultBuildRESTMapper
+func DefaultBuildRESTMapper(deps tools.Deps) (apimeta.RESTMapper, error) {
+	return defaultBuildRESTMapper(context.Background(), deps)
+}
 
 // MapHelmError exposes mapHelmError for direct unit testing.
 var MapHelmError = mapHelmError
