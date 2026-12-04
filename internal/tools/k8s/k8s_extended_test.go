@@ -1258,15 +1258,26 @@ func TestGetWorkloadStatus_StatefulSetNotFound(t *testing.T) {
 }
 
 func TestGetWorkloadStatus_IncludesPodLabels(t *testing.T) {
-	kube := k8sfake.NewSimpleClientset(&appsv1.Deployment{
-		ObjectMeta: metav1.ObjectMeta{Name: "checkout-api", Namespace: "default"},
-		Spec: appsv1.DeploymentSpec{
-			Template: corev1.PodTemplateSpec{
-				ObjectMeta: metav1.ObjectMeta{Labels: map[string]string{"app": "checkout-api"}},
+	kube := k8sfake.NewSimpleClientset(
+		&appsv1.Deployment{
+			ObjectMeta: metav1.ObjectMeta{Name: "checkout-api", Namespace: "default"},
+			Spec: appsv1.DeploymentSpec{
+				Selector: &metav1.LabelSelector{MatchLabels: map[string]string{"app": "checkout-api"}},
+				Template: corev1.PodTemplateSpec{
+					ObjectMeta: metav1.ObjectMeta{Labels: map[string]string{"app": "checkout-api"}},
+				},
 			},
+			Status: appsv1.DeploymentStatus{Replicas: 1, ReadyReplicas: 1},
 		},
-		Status: appsv1.DeploymentStatus{Replicas: 1, ReadyReplicas: 1},
-	})
+		&corev1.Pod{
+			ObjectMeta: metav1.ObjectMeta{
+				Name:      "checkout-api-abcde",
+				Namespace: "default",
+				Labels:    map[string]string{"app": "checkout-api"},
+			},
+			Status: corev1.PodStatus{Phase: corev1.PodRunning},
+		},
+	)
 	tool := k8stools.GetWorkloadStatusTool{}
 	args, _ := tool.Validate([]byte(`{"namespace":"default","kind":"Deployment","name":"checkout-api"}`))
 	env, err := tool.Execute(context.Background(), args, makeDeps(kube))
@@ -1275,9 +1286,11 @@ func TestGetWorkloadStatus_IncludesPodLabels(t *testing.T) {
 
 	var status struct {
 		PodLabels map[string]string `json:"pod_labels"`
+		Pods      []string          `json:"pods"`
 	}
 	require.NoError(t, json.Unmarshal(env.Data, &status))
 	require.Equal(t, map[string]string{"app": "checkout-api"}, status.PodLabels)
+	require.Equal(t, []string{"checkout-api-abcde"}, status.Pods)
 }
 
 // ─── pods.go branch coverage ─────────────────────────────────────────────────

@@ -18,6 +18,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"time"
 
 	appsv1 "k8s.io/api/apps/v1"
@@ -85,6 +86,7 @@ func (GetWorkloadStatusTool) Execute(ctx context.Context, args any, deps tools.D
 		Namespace         string              `json:"namespace"`
 		Name              string              `json:"name"`
 		PodLabels         map[string]string   `json:"pod_labels,omitempty"`
+		Pods              []string            `json:"pods,omitempty"`
 		DesiredReplicas   int32               `json:"desired_replicas"`
 		ReadyReplicas     int32               `json:"ready_replicas"`
 		UpdatedReplicas   int32               `json:"updated_replicas"`
@@ -96,15 +98,17 @@ func (GetWorkloadStatusTool) Execute(ctx context.Context, args any, deps tools.D
 		return tools.TryMapKubeError(err)
 	}
 	var s status
+	var selector *metav1.LabelSelector
 	s.Kind, s.Namespace, s.Name = a.Kind, a.Namespace, a.Name
 	s.DesiredReplicas = rep.Desired
 	s.ReadyReplicas = rep.Ready
 	s.UpdatedReplicas = rep.Updated
 	s.AvailableReplicas = rep.Available
-	s.Conditions, s.PodLabels, err = getWorkloadDetails(ctx, deps, a.Kind, a.Namespace, a.Name)
+	s.Conditions, s.PodLabels, selector, err = getWorkloadDetails(ctx, deps, a.Kind, a.Namespace, a.Name)
 	if err != nil {
 		return tools.TryMapKubeError(err)
 	}
+	s.Pods = listWorkloadPodNames(ctx, deps, a.Namespace, selector)
 	data, _ := json.Marshal(s)
 	unhealthy := countUnhealthyConditions(s.Conditions)
 	sum := fmt.Sprintf("%s %s/%s: desired=%d ready=%d conditions=%d unhealthy=%d",
@@ -112,35 +116,62 @@ func (GetWorkloadStatusTool) Execute(ctx context.Context, args any, deps tools.D
 	return tools.Envelope{Outcome: tools.OutcomeOK, Summary: sum, Data: json.RawMessage(data)}, nil
 }
 
-// getWorkloadDetails fetches the conditions slice and pod template labels for a workload.
-func getWorkloadDetails(ctx context.Context, deps tools.Deps, kind, ns, name string) ([]workloadCondition, map[string]string, error) {
+const maxWorkloadPodNames = 20
+
+// listWorkloadPodNames lists up to maxWorkloadPodNames pod names matching
+// selector in ns on a best-effort basis, returning nil on errors.
+func listWorkloadPodNames(ctx context.Context, deps tools.Deps, ns string, selector *metav1.LabelSelector) []string {
+	if selector == nil || deps.Kube == nil {
+		return nil
+	}
+	sel, err := metav1.LabelSelectorAsSelector(selector)
+	if err != nil || sel.Empty() {
+		return nil
+	}
+	list, err := deps.Kube.CoreV1().Pods(ns).List(ctx, metav1.ListOptions{
+		LabelSelector: sel.String(),
+		Limit:         maxWorkloadPodNames,
+	})
+	if err != nil || len(list.Items) == 0 {
+		return nil
+	}
+	names := make([]string, 0, len(list.Items))
+	for i := range list.Items {
+		names = append(names, list.Items[i].Name)
+	}
+	slices.Sort(names)
+	return names
+}
+
+// getWorkloadDetails fetches the conditions slice, pod template labels, and selector for a workload.
+func getWorkloadDetails(ctx context.Context, deps tools.Deps, kind, ns, name string) ([]workloadCondition, map[string]string, *metav1.LabelSelector, error) {
 	switch kind {
 	case "Deployment":
 		d, err := deps.Kube.AppsV1().Deployments(ns).Get(ctx, name, metav1.GetOptions{})
 		if err != nil {
-			return nil, nil, err
+			return nil, nil, nil, err
 		}
 		return collectConditions(d.Status.Conditions, func(c appsv1.DeploymentCondition) workloadCondition {
 			return mapCondition(string(c.Type), string(c.Status), c.Reason, c.Message, c.LastTransitionTime.Time)
-		}), d.Spec.Template.Labels, nil
+		}), d.Spec.Template.Labels, d.Spec.Selector, nil
 	case "DaemonSet":
 		d, err := deps.Kube.AppsV1().DaemonSets(ns).Get(ctx, name, metav1.GetOptions{})
 		if err != nil {
-			return nil, nil, err
+			return nil, nil, nil, err
 		}
 		return collectConditions(d.Status.Conditions, func(c appsv1.DaemonSetCondition) workloadCondition {
 			return mapCondition(string(c.Type), string(c.Status), c.Reason, c.Message, c.LastTransitionTime.Time)
-		}), d.Spec.Template.Labels, nil
+		}), d.Spec.Template.Labels, d.Spec.Selector, nil
 	case "StatefulSet":
 		d, err := deps.Kube.AppsV1().StatefulSets(ns).Get(ctx, name, metav1.GetOptions{})
 		if err != nil {
-			return nil, nil, err
+			return nil, nil, nil, err
 		}
 		return collectConditions(d.Status.Conditions, func(c appsv1.StatefulSetCondition) workloadCondition {
 			return mapCondition(string(c.Type), string(c.Status), c.Reason, c.Message, c.LastTransitionTime.Time)
-		}), d.Spec.Template.Labels, nil
+		}), d.Spec.Template.Labels, d.Spec.Selector, nil
 	default:
-		return nil, nil, nil
+		return nil, nil, nil, nil
 	}
 }
 
