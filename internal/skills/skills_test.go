@@ -122,3 +122,34 @@ func TestReadSkillTool(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, tools.OutcomeNotFound, missingEnv.Outcome)
 }
+
+func TestDiscover_KubernetesConfigMapSymlinkLayout(t *testing.T) {
+	t.Run("discovers symlinked skill dirs under ..data and ignores dot dirs", func(t *testing.T) {
+		root := t.TempDir()
+		snapshotDir := filepath.Join(root, "..2026_12_04_11_00_00")
+		writeSkillFile(t, snapshotDir, "service-triage", "---\nname: service-triage\ndescription: Standard outage triage checklist\n---\nCheck endpoints first.")
+
+		require.NoError(t, os.Symlink("..2026_12_04_11_00_00", filepath.Join(root, "..data")))
+		require.NoError(t, os.Symlink(filepath.Join("..data", "service-triage"), filepath.Join(root, "service-triage")))
+
+		cat, err := skills.Discover([]string{root})
+		require.NoError(t, err)
+		require.Equal(t, 1, cat.Len())
+
+		s, ok := cat.Get("service-triage")
+		require.True(t, ok)
+		require.Equal(t, "Standard outage triage checklist", s.Description)
+		require.Equal(t, "Check endpoints first.", s.Body)
+	})
+
+	t.Run("rejects symlinked skill dir escaping skills root", func(t *testing.T) {
+		root := t.TempDir()
+		outsideRoot := t.TempDir()
+		writeSkillFile(t, outsideRoot, "escaped", "secret instructions")
+
+		require.NoError(t, os.Symlink(filepath.Join(outsideRoot, "escaped"), filepath.Join(root, "escaped")))
+
+		_, err := skills.Discover([]string{root})
+		require.ErrorContains(t, err, "resolves outside")
+	})
+}

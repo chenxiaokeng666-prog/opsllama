@@ -110,7 +110,25 @@ func Discover(dirs []string) (*Catalog, error) {
 	return cat, nil
 }
 
+func isDirOrSymlinkDir(entry os.DirEntry, path string) bool {
+	if entry.IsDir() {
+		return true
+	}
+	if entry.Type()&os.ModeSymlink == 0 {
+		return false
+	}
+	info, err := os.Stat(path)
+	return err == nil && info.IsDir()
+}
+
 func scanSkillRoot(rootDir string, cat *Catalog) error {
+	resolvedRoot, err := filepath.EvalSymlinks(rootDir)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("resolve skills dir %s: %w", rootDir, err)
+	}
 	entries, err := os.ReadDir(rootDir)
 	if errors.Is(err, os.ErrNotExist) {
 		return nil
@@ -119,10 +137,22 @@ func scanSkillRoot(rootDir string, cat *Catalog) error {
 		return fmt.Errorf("read skills dir %s: %w", rootDir, err)
 	}
 	for _, entry := range entries {
-		if !entry.IsDir() {
+		// Skip dot-prefixed entries such as Kubernetes ConfigMap ..data / ..2026_* mirrors.
+		if strings.HasPrefix(entry.Name(), ".") {
 			continue
 		}
 		skillDir := filepath.Join(rootDir, entry.Name())
+		if !isDirOrSymlinkDir(entry, skillDir) {
+			continue
+		}
+		resolvedDir, err := filepath.EvalSymlinks(skillDir)
+		if err != nil {
+			continue
+		}
+		rel, err := filepath.Rel(resolvedRoot, resolvedDir)
+		if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+			return fmt.Errorf("skill dir %s resolves outside %s", skillDir, rootDir)
+		}
 		skillPath := filepath.Join(skillDir, skillFileName)
 		skill, ok, err := loadOneSkill(skillDir, skillPath, entry.Name())
 		if err != nil {

@@ -114,6 +114,17 @@ func getEKSToken(ctx context.Context, cfg aws.Config, clusterName string) (strin
 	return eksPresignScheme + base64.RawURLEncoding.EncodeToString([]byte(req.URL)), nil
 }
 
+// NewKubeClientsInCluster builds Kubernetes clients from the pod's mounted
+// ServiceAccount token and cluster CA (in-cluster config). Returns
+// rest.ErrNotInCluster (wrapped or direct) when not running inside a pod.
+func NewKubeClientsInCluster() (*KubeClients, error) {
+	restCfg, err := rest.InClusterConfig()
+	if err != nil {
+		return nil, fmt.Errorf("in-cluster config: %w", err)
+	}
+	return buildClients(restCfg)
+}
+
 // NewKubeClientsFromKubeconfig builds Kubernetes clients from an existing
 // kubeconfig, enforcing safety rules: no exec plugins, no auth-provider,
 // no proxy-url.

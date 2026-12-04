@@ -22,6 +22,8 @@ import (
 	"os"
 	"path/filepath"
 
+	"k8s.io/client-go/rest"
+
 	"github.com/devops-thiago/opsllama/internal/clients"
 	"github.com/devops-thiago/opsllama/internal/config"
 )
@@ -31,12 +33,17 @@ import (
 // EKS client without reaching the AWS SDK or the network.
 var newAWSClients = clients.NewAWSClients
 
+// newInClusterKubeClients builds Kubernetes clients from the in-cluster
+// ServiceAccount environment. Overridden in unit tests.
+var newInClusterKubeClients = clients.NewKubeClientsInCluster
+
 // connectKubernetes resolves Kubernetes API clients according to the flags:
 // --cluster (comma-separated) picks the EKS path; --kubeconfig/--context picks
-// the local path. Specifying both is rejected as ambiguous.
+// the local path; when neither is set it tries the in-cluster ServiceAccount
+// first and falls back to the default kubeconfig outside a cluster.
 //
 // Returns a map of cluster name → KubeClients. For EKS runs the key is the
-// cluster name; for kubeconfig runs the single entry uses key "" (empty string).
+// cluster name; for kubeconfig/in-cluster runs the single entry uses key "".
 func connectKubernetes(ctx context.Context, cfg *config.Config, logger *slog.Logger) (map[string]*clients.KubeClients, *clients.AWSClients, error) {
 	hasEKS := cfg.Cluster != ""
 	hasKubeconfig := cfg.Kubeconfig != "" || cfg.KubeContext != ""
@@ -46,6 +53,16 @@ func connectKubernetes(ctx context.Context, cfg *config.Config, logger *slog.Log
 	}
 	if hasEKS {
 		return connectViaEKS(ctx, cfg, logger)
+	}
+	if !hasKubeconfig {
+		kc, err := newInClusterKubeClients()
+		if err == nil {
+			logger.Info("Kubernetes connected via in-cluster service account")
+			return map[string]*clients.KubeClients{"": kc}, nil, nil
+		}
+		if !errors.Is(err, rest.ErrNotInCluster) {
+			return nil, nil, fmt.Errorf("kubernetes (in-cluster): %w", err)
+		}
 	}
 	kc, err := connectViaKubeconfig(cfg, logger)
 	if err != nil {
