@@ -48,6 +48,7 @@ import (
 	"github.com/devops-thiago/opsllama/internal/ollama"
 	"github.com/devops-thiago/opsllama/internal/prompt"
 	"github.com/devops-thiago/opsllama/internal/registry"
+	"github.com/devops-thiago/opsllama/internal/skills"
 	"github.com/devops-thiago/opsllama/internal/telemetry"
 	"github.com/devops-thiago/opsllama/internal/tools"
 
@@ -171,6 +172,7 @@ func registerFlags(root *cobra.Command) {
 	}
 
 	f.String("instructions", "", "Path to an agent instruction file (default: auto-discover OLLAMA.md, CLAUDE.md, GEMINI.md, AGENTS.md, AGENT.md)")
+	f.String("skills-dir", "", "Comma-separated directories containing <name>/SKILL.md runbook skills (auto-discovers .opsllama/skills and ~/.config/opsllama/skills)")
 
 	f.Bool("json", false, "Output final report as JSON")
 	f.String("audit-file", "", "Optional JSONL audit file path (also written to stderr)")
@@ -281,6 +283,15 @@ func initRunContext(
 
 	reg := buildToolRegistry(cfg, logger)
 
+	skillDirs := append(skills.ParseDirs(cfg.SkillsDir), skills.DefaultDirs()...)
+	skillCatalog, skillErr := skills.Discover(skillDirs)
+	if skillErr != nil {
+		logger.Warn("failed to load skills; skipping", "error", skillErr)
+	} else if skillCatalog.Len() > 0 {
+		reg.Register(skills.NewReadSkillTool(skillCatalog))
+		logger.Info("skills loaded", "count", skillCatalog.Len())
+	}
+
 	// Only create the async job store when an async-capable tool is enabled.
 	// initJobStore is non-fatal: errors are logged and nil is returned so the
 	// run continues in synchronous mode.
@@ -314,7 +325,7 @@ func initRunContext(
 		deps:         deps,
 		auditWriter:  auditWriter,
 		jobStore:     jobStore,
-		systemPrompt: buildSystemPrompt(prompt.SystemPrompt, instr),
+		systemPrompt: appendSkillsPrompt(buildSystemPrompt(prompt.SystemPrompt, instr), skillCatalog),
 	}, nil
 }
 
@@ -655,6 +666,14 @@ func buildSystemPrompt(base string, instr *instructions.File) string {
 		return base
 	}
 	return base + "\n\n## Project Instructions\n\n" + body
+}
+
+func appendSkillsPrompt(base string, catalog *skills.Catalog) string {
+	idx := catalog.PromptIndex()
+	if idx == "" {
+		return base
+	}
+	return base + "\n\n## Available Skills\n\n" + idx + "\n\nUse the read_skill tool when a skill matches the incident."
 }
 
 // applyFrontMatter applies instruction file front-matter overrides to cfg.

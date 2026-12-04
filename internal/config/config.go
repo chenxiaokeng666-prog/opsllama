@@ -145,6 +145,7 @@ type Config struct {
 
 	SecretsFile    string
 	SecretsFileErr error
+	SkillsDir      string
 
 	JSONOutput    bool
 	AuditFile     string
@@ -249,6 +250,7 @@ func Parse(v *viper.Viper) *Config {
 
 		SecretsFile:    v.GetString("secrets-file"),
 		SecretsFileErr: secretsErr,
+		SkillsDir:      v.GetString("skills-dir"),
 
 		JSONOutput:    v.GetBool("json"),
 		AuditFile:     v.GetString("audit-file"),

@@ -83,6 +83,7 @@ var baseFields = []Field{
 	{Key: "ollama-host", Kind: KindString, Default: "http://localhost:11434", Group: groupModel, Desc: "Ollama server URL"},
 	{Key: "enable-thinking", Kind: KindBool, Default: false, Group: groupModel, Desc: "Enable thinking for all turns (default: off for tool turns, on for final)"},
 	{Key: "instructions", Kind: KindString, Default: "", Group: groupModel, Desc: "Path to an agent instruction file (default: auto-discover OLLAMA.md, CLAUDE.md, GEMINI.md, AGENTS.md, AGENT.md)"},
+	{Key: "skills-dir", Kind: KindString, Default: "", Group: groupModel, Desc: "Comma-separated directories containing <name>/SKILL.md runbook skills (auto-discovers .opsllama/skills and ~/.config/opsllama/skills)"},
 	{Key: "prewarm", Kind: KindBool, Default: false, Group: groupModel, Desc: "Pre-warm Ollama model during startup to hide first-turn latency"},
 
 	// Inference

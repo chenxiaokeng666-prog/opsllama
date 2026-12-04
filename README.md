@@ -728,6 +728,12 @@ and re-signs that version rather than treating it as done. `force` is a boolean
 re-signs even a version that already verifies.
 
 
+## Skills (`SKILL.md` runbooks)
+
+opsllama automatically discovers `<name>/SKILL.md` runbooks under `.opsllama/skills` and `~/.config/opsllama/skills` (plus any comma-separated directories passed via `--skills-dir` / `OPSLLAMA_SKILLS_DIR`). Discovered skill names and descriptions are injected into the system prompt, and the agent loads the matching runbook on demand using the `read_skill` tool.
+
+---
+
 ## Observability (OpenTelemetry & Grafana)
 
 opsllama exports OpenTelemetry **traces**, **metrics** (`opsllama_*`), and structured **logs** (correlated via `trace_id`, `span_id`, and `run_id`). Each CLI invocation sets `service.instance.id` to its `run_id`, so consecutive short-lived runs remain isolated per run (`instance` label) in Prometheus instead of overwriting each other.
