@@ -515,19 +515,30 @@ type podDetailView struct {
 	Containers []csDetail `json:"containers"`
 }
 
+type containerSecCtx struct {
+	RunAsNonRoot   *bool  `json:"run_as_non_root,omitempty"`
+	RunAsUser      *int64 `json:"run_as_user,omitempty"`
+	ReadOnlyRootFS *bool  `json:"read_only_root_fs,omitempty"`
+	Privileged     *bool  `json:"privileged,omitempty"`
+}
+
 type csDetail struct {
-	Name         string            `json:"name"`
-	Image        string            `json:"image,omitempty"`
-	Init         bool              `json:"init,omitempty"`
-	Ready        bool              `json:"ready"`
-	RestartCount int32             `json:"restart_count"`
-	State        string            `json:"state"`
-	Reason       string            `json:"reason,omitempty"`
-	ExitCode     *int32            `json:"exit_code,omitempty"`
-	LastReason   string            `json:"last_reason,omitempty"`
-	LastExitCode *int32            `json:"last_exit_code,omitempty"`
-	Requests     map[string]string `json:"requests,omitempty"`
-	Limits       map[string]string `json:"limits,omitempty"`
+	Name            string            `json:"name"`
+	Image           string            `json:"image,omitempty"`
+	Init            bool              `json:"init,omitempty"`
+	Ready           bool              `json:"ready"`
+	RestartCount    int32             `json:"restart_count"`
+	State           string            `json:"state"`
+	Reason          string            `json:"reason,omitempty"`
+	ExitCode        *int32            `json:"exit_code,omitempty"`
+	LastReason      string            `json:"last_reason,omitempty"`
+	LastExitCode    *int32            `json:"last_exit_code,omitempty"`
+	Requests        map[string]string `json:"requests,omitempty"`
+	Limits          map[string]string `json:"limits,omitempty"`
+	LivenessProbe   string            `json:"liveness_probe,omitempty"`
+	ReadinessProbe  string            `json:"readiness_probe,omitempty"`
+	StartupProbe    string            `json:"startup_probe,omitempty"`
+	SecurityContext *containerSecCtx  `json:"security_context,omitempty"`
 }
 
 func podDetail(p *corev1.Pod) podDetailView {
@@ -550,11 +561,15 @@ func podDetail(p *corev1.Pod) podDetailView {
 	appendSpec := func(c corev1.Container, isInit bool) {
 		seen[c.Name] = true
 		d := csDetail{
-			Name:     c.Name,
-			Image:    c.Image,
-			Init:     isInit,
-			Requests: resourceMap(c.Resources.Requests),
-			Limits:   resourceMap(c.Resources.Limits),
+			Name:            c.Name,
+			Image:           c.Image,
+			Init:            isInit,
+			Requests:        resourceMap(c.Resources.Requests),
+			Limits:          resourceMap(c.Resources.Limits),
+			LivenessProbe:   summarizeProbe(c.LivenessProbe),
+			ReadinessProbe:  summarizeProbe(c.ReadinessProbe),
+			StartupProbe:    summarizeProbe(c.StartupProbe),
+			SecurityContext: summarizeSecCtx(p.Spec.SecurityContext, c.SecurityContext),
 		}
 		if cs, ok := statuses[c.Name]; ok {
 			applyContainerStatus(&d, cs)
@@ -599,6 +614,58 @@ func applyContainerStatus(d *csDetail, cs corev1.ContainerStatus) {
 		d.LastReason = cs.LastTerminationState.Terminated.Reason
 		d.LastExitCode = &cs.LastTerminationState.Terminated.ExitCode
 	}
+}
+
+const maxProbeSummaryBytes = 120
+
+func summarizeProbe(p *corev1.Probe) string {
+	if p == nil {
+		return ""
+	}
+	var desc string
+	switch {
+	case p.Exec != nil:
+		desc = "exec: " + strings.Join(p.Exec.Command, " ")
+	case p.HTTPGet != nil:
+		scheme := strings.ToLower(string(p.HTTPGet.Scheme))
+		if scheme == "" {
+			scheme = "http"
+		}
+		desc = fmt.Sprintf("http: %s:%s%s", scheme, p.HTTPGet.Port.String(), p.HTTPGet.Path)
+	case p.TCPSocket != nil:
+		desc = "tcp: " + p.TCPSocket.Port.String()
+	case p.GRPC != nil:
+		desc = fmt.Sprintf("grpc: %d", p.GRPC.Port)
+	default:
+		return ""
+	}
+	desc = tools.ScrubRedact(desc)
+	if len(desc) > maxProbeSummaryBytes {
+		desc = desc[:maxProbeSummaryBytes-3] + "..."
+	}
+	return desc
+}
+
+func summarizeSecCtx(podSC *corev1.PodSecurityContext, sc *corev1.SecurityContext) *containerSecCtx {
+	var out containerSecCtx
+	if podSC != nil {
+		out.RunAsNonRoot = podSC.RunAsNonRoot
+		out.RunAsUser = podSC.RunAsUser
+	}
+	if sc != nil {
+		if sc.RunAsNonRoot != nil {
+			out.RunAsNonRoot = sc.RunAsNonRoot
+		}
+		if sc.RunAsUser != nil {
+			out.RunAsUser = sc.RunAsUser
+		}
+		out.ReadOnlyRootFS = sc.ReadOnlyRootFilesystem
+		out.Privileged = sc.Privileged
+	}
+	if out.RunAsNonRoot == nil && out.RunAsUser == nil && out.ReadOnlyRootFS == nil && out.Privileged == nil {
+		return nil
+	}
+	return &out
 }
 
 func ownerKind(p *corev1.Pod) string {

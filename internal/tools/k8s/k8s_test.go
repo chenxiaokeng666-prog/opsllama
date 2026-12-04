@@ -29,6 +29,7 @@ import (
 	"k8s.io/apimachinery/pkg/api/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
+	"k8s.io/apimachinery/pkg/util/intstr"
 	"k8s.io/client-go/kubernetes/fake"
 	k8stesting "k8s.io/client-go/testing"
 
@@ -642,4 +643,62 @@ func TestListFailingWorkloads_Pagination(t *testing.T) {
 	require.Equal(t, tools.OutcomeOK, env.Outcome)
 	require.Contains(t, env.Summary, "2 failing")
 	require.Equal(t, 2, calls)
+}
+
+func TestGetPod_IncludesProbesAndSecurityContext(t *testing.T) {
+	runAsNonRoot := true
+	runAsUser := int64(1000)
+	readOnly := true
+	kube := fake.NewSimpleClientset(&corev1.Pod{
+		ObjectMeta: metav1.ObjectMeta{Name: "hardened-app", Namespace: "default"},
+		Spec: corev1.PodSpec{
+			SecurityContext: &corev1.PodSecurityContext{RunAsNonRoot: &runAsNonRoot},
+			Containers: []corev1.Container{{
+				Name:  "app",
+				Image: "busybox:1.36",
+				LivenessProbe: &corev1.Probe{
+					ProbeHandler: corev1.ProbeHandler{Exec: &corev1.ExecAction{Command: []string{"cat", "/tmp/live"}}},
+				},
+				ReadinessProbe: &corev1.Probe{
+					ProbeHandler: corev1.ProbeHandler{HTTPGet: &corev1.HTTPGetAction{Path: "/ready", Port: intstr.FromInt(8080)}},
+				},
+				SecurityContext: &corev1.SecurityContext{
+					RunAsUser:              &runAsUser,
+					ReadOnlyRootFilesystem: &readOnly,
+				},
+			}},
+		},
+		Status: corev1.PodStatus{Phase: corev1.PodRunning},
+	})
+
+	tool := k8stools.GetPodTool{}
+	args, _ := tool.Validate([]byte(`{"namespace":"default","name":"hardened-app"}`))
+	env, err := tool.Execute(context.Background(), args, makeDeps(kube))
+	require.NoError(t, err)
+	require.Equal(t, tools.OutcomeOK, env.Outcome)
+
+	var detail struct {
+		Containers []struct {
+			Name            string `json:"name"`
+			LivenessProbe   string `json:"liveness_probe"`
+			ReadinessProbe  string `json:"readiness_probe"`
+			SecurityContext *struct {
+				RunAsNonRoot   *bool  `json:"run_as_non_root"`
+				RunAsUser      *int64 `json:"run_as_user"`
+				ReadOnlyRootFS *bool  `json:"read_only_root_fs"`
+			} `json:"security_context"`
+		} `json:"containers"`
+	}
+	require.NoError(t, json.Unmarshal(env.Data, &detail))
+	require.Len(t, detail.Containers, 1)
+	c := detail.Containers[0]
+	require.Equal(t, "exec: cat /tmp/live", c.LivenessProbe)
+	require.Equal(t, "http: http:8080/ready", c.ReadinessProbe)
+	require.NotNil(t, c.SecurityContext)
+	require.NotNil(t, c.SecurityContext.RunAsNonRoot)
+	require.True(t, *c.SecurityContext.RunAsNonRoot)
+	require.NotNil(t, c.SecurityContext.RunAsUser)
+	require.Equal(t, int64(1000), *c.SecurityContext.RunAsUser)
+	require.NotNil(t, c.SecurityContext.ReadOnlyRootFS)
+	require.True(t, *c.SecurityContext.ReadOnlyRootFS)
 }
