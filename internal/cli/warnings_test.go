@@ -39,6 +39,11 @@ func TestWarnSensitiveFlags(t *testing.T) {
 			wantWarns: nil,
 		},
 		{
+			name:      "prometheus-headers set",
+			setFlags:  []string{"--prometheus-headers", "Authorization=Bearer tok"},
+			wantWarns: []string{"prometheus-headers"},
+		},
+		{
 			name:      "datadog-headers set",
 			setFlags:  []string{"--datadog-headers", "DD-API-KEY=xxx"},
 			wantWarns: []string{"datadog-headers"},

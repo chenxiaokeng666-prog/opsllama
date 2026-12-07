@@ -131,17 +131,26 @@ type clusterOverviewGatherer struct {
 	overview *ClusterOverview
 }
 
+func isPositiveNodeCondition(t corev1.NodeConditionType) bool {
+	if t == corev1.NodeReady || t == "KubeletReady" {
+		return true
+	}
+	return strings.HasSuffix(string(t), "/Ready")
+}
+
 func isNodeHealthy(n *corev1.Node) bool {
 	for _, c := range n.Status.Conditions {
-		if c.Type == corev1.NodeReady {
+		switch {
+		case c.Type == corev1.NodeReady:
 			if c.Status != corev1.ConditionTrue {
 				return false
 			}
-		} else {
+		case isPositiveNodeCondition(c.Type):
+			// Positive CSI/addon readiness conditions (e.g. pd.csi.storage.gke.io/Ready=True)
+			// indicate driver readiness rather than node pressure or failure.
+		case c.Status == corev1.ConditionTrue:
 			// Pressure/failure conditions (OutOfDisk, MemoryPressure, DiskPressure, PIDPressure, NetworkUnavailable)
-			if c.Status == corev1.ConditionTrue {
-				return false
-			}
+			return false
 		}
 	}
 	return true

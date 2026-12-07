@@ -82,6 +82,7 @@ func TestLoad_ValidationErrors(t *testing.T) {
 		{name: "invalid_tool_bytes", key: "max-tool-bytes", value: -1, errSubstr: "max-tool-bytes"},
 		{name: "invalid_context_tokens", key: "max-context-tokens", value: -1, errSubstr: "max-context-tokens"},
 		{name: "invalid_num_ctx", key: "num-ctx", value: 512, errSubstr: "num-ctx"},
+		{name: "invalid_num_predict", key: "num-predict", value: -1, errSubstr: "num-predict"},
 		{name: "invalid_temperature_negative", key: "temperature", value: -0.1, errSubstr: "temperature"},
 		{name: "invalid_top_k", key: "top-k", value: -1, errSubstr: "top-k"},
 		{name: "invalid_top_p_too_high", key: "top-p", value: 1.5, errSubstr: "top-p"},
@@ -613,10 +614,28 @@ func TestLoad_ClampMaxContextTokensDefaults(t *testing.T) {
 	config.SetWarningWriter(oldWriter)
 
 	require.NoError(t, err)
-	require.Equal(t, config.DefaultNumCtx, cfg.Budget.MaxContextTokens)
-
 	defaultMaxTokens := guard.DefaultBudget().MaxContextTokens
-	require.Contains(t, buf.String(), fmt.Sprintf("WARNING: --max-context-tokens (%d) exceeds --num-ctx (%d)", defaultMaxTokens, config.DefaultNumCtx))
+	require.Equal(t, config.DefaultNumCtx, defaultMaxTokens)
+	require.Equal(t, config.DefaultNumCtx, cfg.Budget.MaxContextTokens)
+	require.Empty(t, buf.String(), "default num-ctx and max-context-tokens should match without emitting a clamp warning")
+}
+
+func TestPrometheusHeaders_IsSecretAndLoadedFromSecretsFile(t *testing.T) {
+	config.ExportResetOverriddenSecrets()
+	t.Cleanup(config.ExportResetOverriddenSecrets)
+
+	require.True(t, config.IsSecret("prometheus-headers"))
+
+	tmpDir := t.TempDir()
+	secretsPath := filepath.Join(tmpDir, "secrets.env")
+	require.NoError(t, os.WriteFile(secretsPath, []byte("PROMETHEUS_HEADERS=Authorization=Bearer tok-123\n"), 0o600))
+
+	v := newViper()
+	v.Set("secrets-file", secretsPath)
+	cfg, err := config.Load(v)
+	require.NoError(t, err)
+	require.Equal(t, "Authorization=Bearer tok-123", cfg.PrometheusHeaders)
+	require.True(t, config.OverriddenSecrets["prometheus-headers"])
 }
 
 func TestLoad_SecretsFile_InvalidPermissions(t *testing.T) {

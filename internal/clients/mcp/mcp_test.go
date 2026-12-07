@@ -107,6 +107,49 @@ func TestLoadConfig_JSONYAMLAndValidation(t *testing.T) {
 	require.ErrorContains(t, err, "not both")
 }
 
+func TestLoadConfig_ExpandsEnvVarsAndErrorsOnUnset(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("GRAFANA_TEST_TOKEN", "tok-abc")
+	t.Setenv("STDIO_FLAG", "--read-only")
+
+	path := filepath.Join(dir, "mcp.json")
+	require.NoError(t, os.WriteFile(path, []byte(`{
+		"mcpServers": {
+			"grafana": {
+				"url": "http://127.0.0.1:8080/mcp",
+				"headers": {"Authorization": "Bearer ${GRAFANA_TEST_TOKEN}", "X-Literal": "plain"}
+			},
+			"helper": {
+				"command": "/usr/bin/env",
+				"args": ["${STDIO_FLAG}", "static"],
+				"env": {"TOKEN": "${GRAFANA_TEST_TOKEN}"}
+			}
+		}
+	}`), 0o600))
+
+	servers, err := mcpclient.LoadConfig(path)
+	require.NoError(t, err)
+	require.Len(t, servers, 2)
+	require.Equal(t, "Bearer tok-abc", servers[0].Headers["Authorization"])
+	require.Equal(t, "plain", servers[0].Headers["X-Literal"])
+	require.Equal(t, []string{"--read-only", "static"}, servers[1].Args)
+	require.Equal(t, "tok-abc", servers[1].Env["TOKEN"])
+
+	missingPath := filepath.Join(dir, "missing.json")
+	require.NoError(t, os.WriteFile(missingPath, []byte(`{
+		"mcpServers": {
+			"grafana": {
+				"url": "http://127.0.0.1:8080/mcp",
+				"headers": {"Authorization": "Bearer ${OPSLLAMA_DEFINITELY_UNSET_VAR}"}
+			}
+		}
+	}`), 0o600))
+	_, err = mcpclient.LoadConfig(missingPath)
+	require.Error(t, err)
+	require.ErrorContains(t, err, `mcp server "grafana"`)
+	require.ErrorContains(t, err, "OPSLLAMA_DEFINITELY_UNSET_VAR")
+}
+
 func TestConnectAndCall_StreamableHTTP(t *testing.T) {
 	var seenAuth string
 	mcpSrv := newTestMCPServer()

@@ -44,7 +44,7 @@ func DefaultBudget() BudgetConfig {
 		MaxRepeatedKey:   3,
 		MaxWallClock:     15 * time.Minute,
 		MaxToolBytes:     512 * 1024, // 512 KB
-		MaxContextTokens: 180_000,    // conservative for 256K context models
+		MaxContextTokens: 131_072,    // aligned with DefaultNumCtx (128K)
 	}
 }
 
@@ -253,9 +253,23 @@ func (b *Budget) SetActiveContextSize(n int) {
 // lock.
 func (b *Budget) CheckWallClock() error {
 	if b.cfg.MaxWallClock > 0 && time.Since(b.startTime) > b.cfg.MaxWallClock {
-		return &BudgetError{Reason: fmt.Sprintf("max wall-clock duration (%s) exceeded", b.cfg.MaxWallClock)}
+		return b.WallClockError()
 	}
 	return nil
+}
+
+// Deadline returns the absolute wall-clock deadline for the run and true when
+// MaxWallClock is positive.
+func (b *Budget) Deadline() (time.Time, bool) {
+	if b.cfg.MaxWallClock <= 0 {
+		return time.Time{}, false
+	}
+	return b.startTime.Add(b.cfg.MaxWallClock), true
+}
+
+// WallClockError returns the standardized BudgetError for wall-clock expiry.
+func (b *Budget) WallClockError() error {
+	return &BudgetError{Reason: fmt.Sprintf("max wall-clock duration (%s) exceeded", b.cfg.MaxWallClock)}
 }
 
 // IterationsRemaining returns MaxIterations minus the number of iterations

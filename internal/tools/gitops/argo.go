@@ -172,7 +172,8 @@ func (ArgoGetAppTool) Execute(ctx context.Context, args any, deps tools.Deps) (t
 		return *env, nil
 	}
 
-	raw, marshalErr := json.Marshal(obj.Object)
+	summarized := summarizeArgoApp(obj.Object)
+	raw, marshalErr := json.Marshal(summarized)
 	if marshalErr != nil {
 		return tools.Envelope{Outcome: tools.OutcomeError, Summary: "failed to marshal app", Error: marshalErr.Error()}, nil
 	}
@@ -183,4 +184,147 @@ func (ArgoGetAppTool) Execute(ctx context.Context, args any, deps tools.Deps) (t
 		sum += tools.OutputTruncatedSuffix
 	}
 	return tools.Envelope{Outcome: tools.OutcomeOK, Summary: sum, Data: data, Truncated: truncated}, nil
+}
+
+const (
+	maxArgoHistoryEntries   = 5
+	maxArgoUnhealthyEntries = 25
+)
+
+// summarizeArgoApp strips bulky fields (managedFields, last-applied-configuration,
+// full syncResult/status resource arrays) so multi-app inspections stay well within
+// small context windows while preserving all sync, health, revision, and degraded
+// resource details.
+func summarizeArgoApp(obj map[string]any) map[string]any {
+	out := make(map[string]any)
+	for _, k := range []string{"apiVersion", "kind"} {
+		if v, ok := obj[k]; ok {
+			out[k] = v
+		}
+	}
+	if meta, ok := obj["metadata"].(map[string]any); ok {
+		out["metadata"] = summarizeArgoMetadata(meta)
+	}
+	if spec, ok := obj["spec"].(map[string]any); ok {
+		out["spec"] = spec
+	}
+	if status, ok := obj["status"].(map[string]any); ok {
+		out["status"] = summarizeArgoStatus(status)
+	}
+	return out
+}
+
+func summarizeArgoMetadata(meta map[string]any) map[string]any {
+	out := make(map[string]any)
+	for _, k := range []string{"name", "namespace", "labels", "creationTimestamp"} {
+		if v, ok := meta[k]; ok {
+			out[k] = v
+		}
+	}
+	if anns, ok := meta["annotations"].(map[string]any); ok {
+		filtered := make(map[string]any, len(anns))
+		for k, v := range anns {
+			if k == "kubectl.kubernetes.io/last-applied-configuration" {
+				continue
+			}
+			filtered[k] = v
+		}
+		if len(filtered) > 0 {
+			out["annotations"] = filtered
+		}
+	}
+	return out
+}
+
+func summarizeArgoStatus(status map[string]any) map[string]any {
+	out := make(map[string]any)
+	for _, k := range []string{"sync", "health", "conditions", "reconciledAt", "summary"} {
+		if v, ok := status[k]; ok {
+			out[k] = v
+		}
+	}
+	if op, ok := status["operationState"].(map[string]any); ok {
+		out["operationState"] = summarizeOperationState(op)
+	}
+	if hist, ok := status["history"].([]any); ok && len(hist) > 0 {
+		start := 0
+		if len(hist) > maxArgoHistoryEntries {
+			start = len(hist) - maxArgoHistoryEntries
+		}
+		out["history"] = hist[start:]
+	}
+	if resList, ok := status["resources"].([]any); ok {
+		summary, nonHealthy := summarizeArgoResources(resList)
+		out["resourcesSummary"] = summary
+		if len(nonHealthy) > 0 {
+			out["unhealthyOrOutOfSyncResources"] = nonHealthy
+		}
+	}
+	return out
+}
+
+func summarizeOperationState(op map[string]any) map[string]any {
+	out := make(map[string]any)
+	for _, k := range []string{"phase", "message", "startedAt", "finishedAt", "retryCount"} {
+		if v, ok := op[k]; ok {
+			out[k] = v
+		}
+	}
+	if sr, ok := op["syncResult"].(map[string]any); ok {
+		compactSR := make(map[string]any)
+		for _, k := range []string{"revision", "source", "sources"} {
+			if v, ok := sr[k]; ok {
+				compactSR[k] = v
+			}
+		}
+		if res, ok := sr["resources"].([]any); ok {
+			compactSR["resourceCount"] = len(res)
+		}
+		if len(compactSR) > 0 {
+			out["syncResult"] = compactSR
+		}
+	}
+	return out
+}
+
+func summarizeArgoResources(resList []any) (map[string]any, []any) {
+	var synced, outOfSync, healthy, degradedOrOther int
+	nonHealthy := make([]any, 0)
+	for _, raw := range resList {
+		item, ok := raw.(map[string]any)
+		if !ok {
+			continue
+		}
+		syncStatus, _ := item["status"].(string)
+		healthStatus := ""
+		if h, ok := item["health"].(map[string]any); ok {
+			healthStatus, _ = h["status"].(string)
+		}
+		if syncStatus == "Synced" {
+			synced++
+		} else {
+			outOfSync++
+		}
+		switch healthStatus {
+		case "Healthy":
+			healthy++
+		case "":
+			// Resources without a health check (e.g. ConfigMaps/Jobs) are neutral unless out of sync.
+		default:
+			degradedOrOther++
+		}
+		if syncStatus != "Synced" || (healthStatus != "" && healthStatus != "Healthy") {
+			if len(nonHealthy) < maxArgoUnhealthyEntries {
+				nonHealthy = append(nonHealthy, item)
+			}
+		}
+	}
+	summary := map[string]any{
+		"total":           len(resList),
+		"synced":          synced,
+		"outOfSync":       outOfSync,
+		"healthy":         healthy,
+		"degradedOrOther": degradedOrOther,
+	}
+	return summary, nonHealthy
 }

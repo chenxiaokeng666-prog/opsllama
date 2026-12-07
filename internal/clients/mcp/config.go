@@ -30,7 +30,10 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-var validServerNameRE = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,31}$`)
+var (
+	validServerNameRE = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,31}$`)
+	envVarRefRE       = regexp.MustCompile(`\$\{([A-Za-z_][A-Za-z0-9_]*)\}`)
+)
 
 // ServerConfig configures a single MCP server entry loaded from mcp.json/yaml.
 // Exactly one of URL (Streamable HTTP) or Command (stdio subprocess) must be set.
@@ -99,12 +102,66 @@ func LoadConfig(path string) ([]ServerConfig, error) {
 	for _, name := range names {
 		srv := parsed.MCPServers[name]
 		srv.Name = name
+		if err := expandServerEnv(&srv); err != nil {
+			return nil, err
+		}
 		if err := validateServerConfig(srv); err != nil {
 			return nil, err
 		}
 		servers = append(servers, srv)
 	}
 	return servers, nil
+}
+
+func expandServerEnv(srv *ServerConfig) error {
+	for k, v := range srv.Headers {
+		expanded, err := expandEnvStrict(v, srv.Name)
+		if err != nil {
+			return err
+		}
+		srv.Headers[k] = expanded
+	}
+	for k, v := range srv.Env {
+		expanded, err := expandEnvStrict(v, srv.Name)
+		if err != nil {
+			return err
+		}
+		srv.Env[k] = expanded
+	}
+	for i, a := range srv.Args {
+		expanded, err := expandEnvStrict(a, srv.Name)
+		if err != nil {
+			return err
+		}
+		srv.Args[i] = expanded
+	}
+	return nil
+}
+
+func expandEnvStrict(raw, serverName string) (string, error) {
+	if !strings.Contains(raw, "${") {
+		return raw, nil
+	}
+	var missingErr error
+	out := envVarRefRE.ReplaceAllStringFunc(raw, func(match string) string {
+		if missingErr != nil {
+			return ""
+		}
+		sub := envVarRefRE.FindStringSubmatch(match)
+		if len(sub) < 2 {
+			return match
+		}
+		val, ok := os.LookupEnv(sub[1])
+		if !ok {
+			missingErr = fmt.Errorf("mcp server %q: environment variable %q is not set", serverName, sub[1])
+			return ""
+		}
+		return val
+	})
+	if missingErr != nil {
+		return "", missingErr
+	}
+	return out, nil
 }
 
 func validateServerConfig(srv ServerConfig) error {

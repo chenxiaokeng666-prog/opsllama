@@ -367,6 +367,52 @@ func TestBuildDeps_PrometheusWithInvalidProxy(t *testing.T) {
 	require.Contains(t, err.Error(), "prometheus: proxy client")
 }
 
+func TestBuildDeps_PrometheusWithHeaders(t *testing.T) {
+	var gotAuth, gotTenant string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gotAuth = r.Header.Get("Authorization")
+		gotTenant = r.Header.Get("X-Scope-OrgID")
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"status":"success","data":{"resultType":"vector","result":[]}}`))
+	}))
+	defer srv.Close()
+
+	def := guard.DefaultBudget()
+	cfg := &config.Config{
+		Cluster:           "test-cluster",
+		EnablePrometheus:  true,
+		PrometheusURL:     srv.URL,
+		PrometheusHeaders: "Authorization=Bearer prom-secret,X-Scope-OrgID=monitoring",
+		Budget:            def,
+	}
+	allClusters := map[string]*clients.KubeClients{"test-cluster": {}}
+	tel := telemetry.Setup(context.Background(), telemetry.Config{ServiceName: "test"})
+	defer tel.Shutdown(context.Background())
+
+	deps, err := buildDeps(cfg, "run-headers", allClusters, nil, audit.Nop{}, tel, nil)
+	require.NoError(t, err)
+	require.NotNil(t, deps.Prometheus)
+
+	_, _, _, qerr := deps.Prometheus.Query(context.Background(), "up", time.Now())
+	require.NoError(t, qerr)
+	require.Equal(t, "Bearer prom-secret", gotAuth)
+	require.Equal(t, "monitoring", gotTenant)
+}
+
+func TestBuildDeps_KubeconfigClusterName(t *testing.T) {
+	def := guard.DefaultBudget()
+	cfg := &config.Config{Budget: def}
+	allClusters := map[string]*clients.KubeClients{
+		"": {ClusterName: "queroponto-cluster"},
+	}
+	tel := telemetry.Setup(context.Background(), telemetry.Config{ServiceName: "test"})
+	defer tel.Shutdown(context.Background())
+
+	deps, err := buildDeps(cfg, "run-kc", allClusters, nil, audit.Nop{}, tel, nil)
+	require.NoError(t, err)
+	require.Equal(t, "queroponto-cluster", deps.Target.Cluster)
+}
+
 func TestBuildDeps_MultiCluster(t *testing.T) {
 	def := guard.DefaultBudget()
 	cfg := &config.Config{

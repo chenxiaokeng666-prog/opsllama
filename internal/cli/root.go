@@ -23,6 +23,7 @@ import (
 	"io"
 	"log/slog"
 	"net"
+	"net/http"
 	"net/url"
 	"os"
 	"os/signal"
@@ -120,6 +121,7 @@ func registerFlags(root *cobra.Command) {
 	f.Bool("enable-thinking", false, "Enable thinking for all turns (default: off for tool turns, on for final)")
 	f.Bool("prewarm", false, "Pre-warm Ollama model during startup to hide first-turn latency")
 	f.Int("num-ctx", config.DefaultNumCtx, "Context window size in tokens (0 = server default)")
+	f.Int("num-predict", config.DefaultNumPredict, "Max tokens to generate per turn (0 = server default)")
 	f.Float64("temperature", config.DefaultTemperature, "Sampling temperature 0.0–2.0 (lower = more deterministic)")
 	f.Int("top-k", config.DefaultTopK, "Top-K sampling: tokens to consider per step (0 = disabled)")
 	f.Float64("top-p", config.DefaultTopP, "Top-P nucleus sampling: cumulative probability cutoff")
@@ -140,6 +142,7 @@ func registerFlags(root *cobra.Command) {
 		{"selector", "", "Label selector"},
 		{"proxy", "", "HTTP/HTTPS/SOCKS5 proxy URL for outbound HTTP (tool APIs, AWS SDK, OTLP HTTP); does NOT apply to the Ollama client, the Kubernetes API, or OTLP gRPC; takes precedence over HTTPS_PROXY"},
 		{"prometheus-url", "", "Prometheus base URL, e.g. http://prometheus.monitoring.svc:9090 (required with --enable-prometheus)"},
+		{"prometheus-headers", "", "Comma-separated key=value headers for Prometheus API authentication (e.g. \"Authorization=Bearer xxx,X-Scope-OrgID=tenant\")"},
 		{"datadog-url", "https://api.datadoghq.com", "Datadog API base URL"},
 		{"datadog-headers", "", "Comma-separated key=value headers for Datadog API authentication (e.g. \"DD-API-KEY=xxx,DD-APPLICATION-KEY=yyy\")"},
 		{"newrelic-url", "https://api.newrelic.com/graphql", "NewRelic GraphQL API URL"},
@@ -462,6 +465,7 @@ func newOllamaClient(ctx context.Context, cfg *config.Config, logger *slog.Logge
 	c, err := ollama.New(cfg.Model, ollama.Options{
 		EnableThinkingAllTurns: cfg.EnableThinking,
 		NumCtx:                 cfg.NumCtx,
+		NumPredict:             cfg.NumPredict,
 		Temperature:            &cfg.Temperature,
 		TopK:                   &cfg.TopK,
 		TopP:                   &cfg.TopP,
@@ -482,6 +486,7 @@ func newOllamaClient(ctx context.Context, cfg *config.Config, logger *slog.Logge
 	logger.Info(
 		"model inference params",
 		"num_ctx", cfg.NumCtx, "num_ctx_overridden", cfg.NumCtx != 0,
+		"num_predict", cfg.NumPredict,
 		"temperature", cfg.Temperature,
 		"top_k", cfg.TopK,
 		"top_p", cfg.TopP,
@@ -625,6 +630,22 @@ func buildDeps(
 			}
 			promCfg.Client = client
 		}
+		if promHeaders := telemetry.ParseHeaders(cfg.PrometheusHeaders); len(promHeaders) > 0 {
+			baseClient := promCfg.Client
+			if baseClient == nil {
+				baseClient = &http.Client{}
+			}
+			baseRT := baseClient.Transport
+			if baseRT == nil {
+				baseRT = http.DefaultTransport
+			}
+			promCfg.Client = &http.Client{
+				Transport:     &promHeaderTransport{base: baseRT, headers: promHeaders},
+				CheckRedirect: baseClient.CheckRedirect,
+				Jar:           baseClient.Jar,
+				Timeout:       baseClient.Timeout,
+			}
+		}
 		pc, err := promapi.NewClient(promCfg)
 		if err != nil {
 			return tools.Deps{}, fmt.Errorf("prometheus: failed to build client: %w", err)
@@ -642,6 +663,9 @@ func buildDeps(
 	if !ok {
 		// kubeconfig path always uses "" key
 		primary = allClusters[""]
+	}
+	if primaryName == "" && primary != nil && primary.ClusterName != "" {
+		primaryName = primary.ClusterName
 	}
 
 	return tools.Deps{
@@ -912,8 +936,21 @@ func runPoll(cmd *cobra.Command, id string) error {
 	return enc.Encode(jf)
 }
 
+type promHeaderTransport struct {
+	base    http.RoundTripper
+	headers map[string]string
+}
+
+func (t *promHeaderTransport) RoundTrip(req *http.Request) (*http.Response, error) {
+	cloned := req.Clone(req.Context())
+	for k, v := range t.headers {
+		cloned.Header.Set(k, v)
+	}
+	return t.base.RoundTrip(cloned)
+}
+
 func warnSensitiveFlags(cmd *cobra.Command, logger *slog.Logger) {
-	for _, flagName := range []string{"datadog-headers", "newrelic-headers", "otel-headers"} {
+	for _, flagName := range []string{"prometheus-headers", "datadog-headers", "newrelic-headers", "otel-headers"} {
 		if cmd.Flags().Changed(flagName) {
 			if val, err := cmd.Flags().GetString(flagName); err == nil && val != "" {
 				logger.Warn("sensitive flag passed directly on CLI (risk of process-table exposure); use --secrets-file instead", "flag", flagName)

@@ -128,6 +128,90 @@ func TestArgoGetApp_HappyPath(t *testing.T) {
 	require.Contains(t, result.Summary, "argocd/frontend")
 }
 
+func TestArgoGetApp_SummarizesLargeFieldsAndResources(t *testing.T) {
+	resources := make([]any, 0, 50)
+	for i := 0; i < 48; i++ {
+		resources = append(resources, map[string]any{
+			"kind": "Deployment", "namespace": "prod", "name": "ok-svc",
+			"status": "Synced", "health": map[string]any{"status": "Healthy"},
+		})
+	}
+	resources = append(resources,
+		map[string]any{"kind": "Deployment", "namespace": "prod", "name": "bad-svc", "status": "OutOfSync", "health": map[string]any{"status": "Degraded"}},
+		map[string]any{"kind": "ConfigMap", "namespace": "prod", "name": "cm-drift", "status": "OutOfSync"},
+	)
+	history := make([]any, 8)
+	for i := range history {
+		history[i] = map[string]any{"id": int64(i), "revision": "rev"}
+	}
+
+	app := makeUnstructured(map[string]any{
+		"apiVersion": "argoproj.io/v1alpha1",
+		"kind":       "Application",
+		"metadata": map[string]any{
+			"name":      "big-app",
+			"namespace": "argocd",
+			"managedFields": []any{
+				map[string]any{"manager": "argocd-application-controller"},
+			},
+			"annotations": map[string]any{
+				"kubectl.kubernetes.io/last-applied-configuration": `{"huge":"blob"}`,
+				"example.com/owner": "platform",
+			},
+		},
+		"spec": map[string]any{
+			"project": "default",
+		},
+		"status": map[string]any{
+			"sync":      map[string]any{"status": "OutOfSync"},
+			"health":    map[string]any{"status": "Degraded"},
+			"history":   history,
+			"resources": resources,
+			"operationState": map[string]any{
+				"phase": "Succeeded",
+				"syncResult": map[string]any{
+					"revision":  "abc123",
+					"resources": []any{map[string]any{"name": "res1"}, map[string]any{"name": "res2"}},
+				},
+			},
+		},
+	})
+
+	deps := makeArgoDeps(app)
+	tool := gitops.ArgoGetAppTool{}
+	args, env := tool.Validate([]byte(`{"namespace":"argocd","name":"big-app"}`))
+	require.Nil(t, env)
+
+	result, err := tool.Execute(context.Background(), args, deps)
+	require.NoError(t, err)
+	require.Equal(t, tools.OutcomeOK, result.Outcome)
+
+	var got map[string]any
+	require.NoError(t, json.Unmarshal(result.Data, &got))
+
+	meta := got["metadata"].(map[string]any)
+	require.NotContains(t, meta, "managedFields")
+	anns := meta["annotations"].(map[string]any)
+	require.NotContains(t, anns, "kubectl.kubernetes.io/last-applied-configuration")
+	require.Equal(t, "platform", anns["example.com/owner"])
+
+	status := got["status"].(map[string]any)
+	require.NotContains(t, status, "resources")
+	resSum := status["resourcesSummary"].(map[string]any)
+	require.InDelta(t, float64(50), resSum["total"], 0.0001)
+	require.InDelta(t, float64(48), resSum["synced"], 0.0001)
+	require.InDelta(t, float64(2), resSum["outOfSync"], 0.0001)
+	require.InDelta(t, float64(1), resSum["degradedOrOther"], 0.0001)
+
+	nonHealthy := status["unhealthyOrOutOfSyncResources"].([]any)
+	require.Len(t, nonHealthy, 2)
+	require.Len(t, status["history"].([]any), 5)
+
+	opSyncRes := status["operationState"].(map[string]any)["syncResult"].(map[string]any)
+	require.NotContains(t, opSyncRes, "resources")
+	require.InDelta(t, float64(2), opSyncRes["resourceCount"], 0.0001)
+}
+
 func TestArgoGetApp_NotFound(t *testing.T) {
 	deps := makeArgoDeps() // no apps
 

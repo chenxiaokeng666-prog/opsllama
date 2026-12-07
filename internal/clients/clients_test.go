@@ -469,6 +469,45 @@ func TestNewKubeClientsFromEKS_Success(t *testing.T) {
 	}, c)
 	require.NoError(t, err)
 	require.NotNil(t, kc)
+	require.Equal(t, "my-cluster", kc.ClusterName)
+}
+
+func TestNewKubeClientsFromKubeconfig_ClusterName(t *testing.T) {
+	kcYAML := `apiVersion: v1
+kind: Config
+clusters:
+- name: gke-prod
+  cluster:
+    server: https://127.0.0.1:6443
+    insecure-skip-tls-verify: true
+- name: staging-cluster
+  cluster:
+    server: https://127.0.0.1:6444
+    insecure-skip-tls-verify: true
+contexts:
+- name: prod-ctx
+  context:
+    cluster: gke-prod
+    user: u
+- name: staging-ctx
+  context:
+    cluster: staging-cluster
+    user: u
+current-context: prod-ctx
+users:
+- name: u
+  user:
+    token: tok
+`
+	path := writeKubeconfig(t, kcYAML)
+
+	kcDefault, err := clients.NewKubeClientsFromKubeconfig(path, "")
+	require.NoError(t, err)
+	require.Equal(t, "gke-prod", kcDefault.ClusterName)
+
+	kcExplicit, err := clients.NewKubeClientsFromKubeconfig(path, "staging-ctx")
+	require.NoError(t, err)
+	require.Equal(t, "staging-cluster", kcExplicit.ClusterName)
 }
 
 func generateTestCertPEM(t *testing.T) string {

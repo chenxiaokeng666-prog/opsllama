@@ -36,6 +36,7 @@ var canonicalKeys = []struct {
 	{"DATADOG_HEADERS", "datadog-headers"},
 	{"NEWRELIC_HEADERS", "newrelic-headers"},
 	{"OTEL_HEADERS", "otel-headers"},
+	{"PROMETHEUS_HEADERS", "prometheus-headers"},
 }
 
 // ApplySecrets loads the secrets from the configured secrets-file (if set) and applies

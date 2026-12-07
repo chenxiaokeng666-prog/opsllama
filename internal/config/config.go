@@ -68,7 +68,8 @@ const (
 
 // Inference parameter defaults.
 const (
-	DefaultNumCtx        = 32768
+	DefaultNumCtx        = 131072
+	DefaultNumPredict    = 8192
 	DefaultTemperature   = 0.4
 	DefaultTopK          = 40
 	DefaultTopP          = 0.9
@@ -84,6 +85,7 @@ type Config struct {
 	Prewarm        bool
 
 	NumCtx        int
+	NumPredict    int
 	Temperature   float64
 	TopK          int
 	TopP          float64
@@ -118,6 +120,7 @@ type Config struct {
 	EnableKarpenter               bool
 	EnablePrometheus              bool
 	PrometheusURL                 string
+	PrometheusHeaders             string
 
 	EnableDatadog  bool
 	DatadogURL     string
@@ -193,6 +196,7 @@ func Parse(v *viper.Viper) *Config {
 		Prewarm:        v.GetBool("prewarm"),
 
 		NumCtx:        v.GetInt("num-ctx"),
+		NumPredict:    v.GetInt("num-predict"),
 		Temperature:   v.GetFloat64("temperature"),
 		TopK:          v.GetInt("top-k"),
 		TopP:          v.GetFloat64("top-p"),
@@ -221,12 +225,13 @@ func Parse(v *viper.Viper) *Config {
 
 		EnableHelmRollbackDeleteStale: v.GetBool("enable-helm-rollback-delete-stale"),
 
-		EnableArgoCD:     v.GetBool("enable-argocd"),
-		EnableFlux:       v.GetBool("enable-flux"),
-		EnableKEDA:       v.GetBool("enable-keda"),
-		EnableKarpenter:  v.GetBool("enable-karpenter"),
-		EnablePrometheus: v.GetBool("enable-prometheus"),
-		PrometheusURL:    v.GetString("prometheus-url"),
+		EnableArgoCD:      v.GetBool("enable-argocd"),
+		EnableFlux:        v.GetBool("enable-flux"),
+		EnableKEDA:        v.GetBool("enable-keda"),
+		EnableKarpenter:   v.GetBool("enable-karpenter"),
+		EnablePrometheus:  v.GetBool("enable-prometheus"),
+		PrometheusURL:     v.GetString("prometheus-url"),
+		PrometheusHeaders: v.GetString("prometheus-headers"),
 
 		EnableDatadog:  v.GetBool("enable-datadog"),
 		DatadogURL:     v.GetString("datadog-url"),
@@ -407,6 +412,9 @@ func (c *Config) validateOTel(errs *[]string) {
 func (c *Config) validateInference(errs *[]string) {
 	if c.NumCtx != 0 && c.NumCtx < 1024 {
 		*errs = append(*errs, "num-ctx must be >= 1024 or 0 (server default)")
+	}
+	if c.NumPredict < 0 {
+		*errs = append(*errs, "num-predict must be >= 0")
 	}
 	if math.IsNaN(c.Temperature) || math.IsInf(c.Temperature, 0) || c.Temperature < 0 || c.Temperature > 2 {
 		*errs = append(*errs, "temperature must be a finite number in [0.0, 2.0]")

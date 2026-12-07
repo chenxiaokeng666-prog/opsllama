@@ -46,6 +46,8 @@ type Options struct {
 
 	// NumCtx is the context window size in tokens. 0 means use the server default.
 	NumCtx int
+	// NumPredict caps tokens generated per turn. 0 means use the server default.
+	NumPredict int
 	// Temperature, TopK, and TopP use pointer types so that nil means
 	// "do not override the server default" while a pointer to 0 means
 	// "explicitly set to zero" (e.g. Temperature=0 for greedy decoding, TopK=0 to
@@ -153,9 +155,16 @@ func (c *Client) buildChatRequest(msgs []ollamaapi.Message, reg *tools.Registry,
 	}
 
 	thinkingOn := isFinalTurn || c.opts.EnableThinkingAllTurns
+	if !thinkingOn {
+		req.Think = &ollamaapi.ThinkValue{Value: false}
+	}
+
 	opts := map[string]any{}
 	if c.opts.NumCtx > 0 {
 		opts["num_ctx"] = c.opts.NumCtx
+	}
+	if c.opts.NumPredict > 0 {
+		opts["num_predict"] = c.opts.NumPredict
 	}
 	if c.opts.Temperature != nil {
 		opts["temperature"] = *c.opts.Temperature
@@ -171,9 +180,6 @@ func (c *Client) buildChatRequest(msgs []ollamaapi.Message, reg *tools.Registry,
 	}
 	if c.opts.Seed > 0 {
 		opts["seed"] = c.opts.Seed
-	}
-	if !thinkingOn {
-		opts["think"] = false
 	}
 	if len(opts) > 0 {
 		req.Options = opts

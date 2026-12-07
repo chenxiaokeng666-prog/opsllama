@@ -119,6 +119,13 @@ func Run(
 
 	budget := guard.NewBudget(cfg.Budget)
 
+	parentCtx := ctx
+	if deadline, ok := budget.Deadline(); ok {
+		var cancelDeadline context.CancelFunc
+		ctx, cancelDeadline = context.WithDeadline(ctx, deadline)
+		defer cancelDeadline()
+	}
+
 	var cancelPrewarm context.CancelFunc
 	if cfg.Prewarm {
 		var prewarmCtx context.Context
@@ -176,6 +183,10 @@ func Run(
 	for {
 		report, done, err := state.iterate(ctx)
 		if done {
+			if err != nil && errors.Is(err, context.DeadlineExceeded) && parentCtx.Err() == nil && ctx.Err() == context.DeadlineExceeded {
+				state.am.addBudgetExhausted(parentCtx, "wall_clock")
+				return forceReport(StatusBudgetExhausted, budget.WallClockError().Error(), state.scope), nil
+			}
 			return report, err
 		}
 	}
@@ -1052,16 +1063,45 @@ func (s *runState) updateScopeFromTool(tc ollamaapi.ToolCall, env tools.Envelope
 				Cluster:          pr.Cluster,
 				Region:           pr.Region,
 				Namespace:        pr.Namespace,
-				MetricsAvailable: pr.MetricsAvailable,
+				MetricsAvailable: pr.MetricsAvailable || s.scope.MetricsAvailable,
+				LogsAvailable:    s.scope.LogsAvailable,
 			}
 		}
 	}
-	if env.Outcome == tools.OutcomeOK && !s.scope.LogsAvailable {
-		switch tc.Function.Name {
-		case "k8s_get_pod_logs", "k8s_get_pod_restart_evidence":
+	if env.Outcome == tools.OutcomeOK {
+		if !s.scope.LogsAvailable && isLogTool(tc.Function.Name) {
 			s.scope.LogsAvailable = true
 		}
+		if !s.scope.MetricsAvailable && isMetricTool(tc.Function.Name) {
+			s.scope.MetricsAvailable = true
+		}
 	}
+}
+
+func isLogTool(name string) bool {
+	switch name {
+	case "k8s_get_pod_logs", "k8s_get_pod_restart_evidence",
+		"cw_filter_log_events", "cw_get_log_events",
+		"dd_search_logs", "nr_query_logs", "os_search_logs":
+		return true
+	}
+	if strings.HasPrefix(name, "mcp_") {
+		lower := strings.ToLower(name)
+		return strings.Contains(lower, "loki") || strings.Contains(lower, "_log") || strings.HasSuffix(lower, "logs")
+	}
+	return false
+}
+
+func isMetricTool(name string) bool {
+	switch name {
+	case "prom_query", "prom_query_range", "k8s_top_nodes", "k8s_top_pods":
+		return true
+	}
+	if strings.HasPrefix(name, "mcp_") {
+		lower := strings.ToLower(name)
+		return strings.Contains(lower, "prometheus") || strings.Contains(lower, "metric")
+	}
+	return false
 }
 
 // executeTool runs a single tool through validation, a pre-execution byte-budget

@@ -19,8 +19,11 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 	"unicode/utf8"
 
 	"github.com/stretchr/testify/require"
@@ -306,4 +309,66 @@ func TestLoop_MetricsError_FallsBackToNoop(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, agent.StatusNoFindings, report.Status,
 		"Run should complete normally even when meter initialisation fails")
+}
+
+func TestLoop_MaxWallClockCancelsInFlightModel(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/api/chat":
+			select {
+			case <-r.Context().Done():
+				return
+			case <-time.After(300 * time.Millisecond):
+				w.Header().Set("Content-Type", "application/json")
+				_, _ = w.Write([]byte(`{"message":{"role":"assistant","content":"late"},"done":true,"prompt_eval_count":10,"eval_count":5}` + "\n"))
+			}
+		default:
+			w.WriteHeader(http.StatusOK)
+		}
+	}))
+	defer srv.Close()
+	t.Setenv("OLLAMA_HOST", srv.URL)
+
+	client, err := ollamaclient.New("test-model", ollamaclient.Options{})
+	require.NoError(t, err)
+
+	reg := tools.NewRegistry()
+	reg.Register(agent.FinalReportTool{})
+
+	logger, _ := testfakes.NewCaptureLogger()
+	budget := minBudget()
+	budget.MaxWallClock = 40 * time.Millisecond
+
+	start := time.Now()
+	report, runErr := agent.Run(context.Background(), agent.RunConfig{
+		Task:         "slow turn test",
+		SystemPrompt: prompt.SystemPrompt,
+		Budget:       budget,
+		Logger:       logger,
+	}, client, reg, buildDeps())
+	elapsed := time.Since(start)
+
+	require.NoError(t, runErr)
+	require.Equal(t, agent.StatusBudgetExhausted, report.Status)
+	require.Contains(t, report.Summary, "max wall-clock duration")
+	require.Less(t, elapsed, 220*time.Millisecond, "in-flight Ollama request should be canceled at MaxWallClock")
+}
+
+func TestLoop_MCPLogAndMetricToolsUpdateScope(t *testing.T) {
+	reg := tools.NewRegistry()
+	reg.Register(stubTool{name: "mcp_grafana_query_loki_logs"})
+	reg.Register(stubTool{name: "mcp_grafana_query_prometheus"})
+	reg.Register(agent.FinalReportTool{})
+
+	report, err := runLoop(t, []testfakes.OllamaTurn{
+		{ToolCalls: []testfakes.OllamaToolCall{
+			{Name: "mcp_grafana_query_loki_logs", Arguments: map[string]any{}},
+			{Name: "mcp_grafana_query_prometheus", Arguments: map[string]any{}},
+		}},
+		{ToolCalls: []testfakes.OllamaToolCall{{Name: "final_report", Arguments: goodFinalReport()}}},
+	}, reg, buildDeps(), minBudget())
+
+	require.NoError(t, err)
+	require.True(t, report.Scope.LogsAvailable)
+	require.True(t, report.Scope.MetricsAvailable)
 }

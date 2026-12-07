@@ -298,9 +298,10 @@ func TestRootCmd_HasRequiredFlags(t *testing.T) {
 
 	expected := []string{
 		"model", "ollama-host", "enable-thinking",
-		"num-ctx", "temperature", "top-k", "top-p", "repeat-penalty", "seed",
+		"num-ctx", "num-predict", "temperature", "top-k", "top-p", "repeat-penalty", "seed",
 		"cluster", "region", "profile", "kubeconfig", "context", "namespace",
 		"enable-rollout-restart", "enable-rollout-undo", "enable-argocd", "enable-flux", "enable-keda", "enable-helm-rollback", "enable-helm-rollback-delete-stale",
+		"enable-prometheus", "prometheus-url", "prometheus-headers",
 		"enable-mcp", "mcp-config", "mcp-allow-mutating",
 		"instructions", "skills-dir",
 		"json", "audit-file", "log-format", "log-level", "log-file", "log-tool-bodies",

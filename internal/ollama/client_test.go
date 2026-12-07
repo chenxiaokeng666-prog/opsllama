@@ -319,6 +319,7 @@ func TestChat_InferenceOptionsSetInRequest(t *testing.T) {
 
 	client, err := ollama.New("test-model", ollama.Options{
 		NumCtx:        8192,
+		NumPredict:    2048,
 		Temperature:   float64Ptr(0.2),
 		TopK:          intPtr(20),
 		TopP:          float64Ptr(0.8),
@@ -332,14 +333,25 @@ func TestChat_InferenceOptionsSetInRequest(t *testing.T) {
 
 	var body map[string]any
 	require.NoError(t, json.Unmarshal(getBody(), &body))
+	require.NotContains(t, body, "think", "final turn should leave top-level think unset")
 	opts, ok := body["options"].(map[string]any)
 	require.True(t, ok, "expected options in request body")
 	require.InDelta(t, float64(8192), opts["num_ctx"], 0.0001)
+	require.InDelta(t, float64(2048), opts["num_predict"], 0.0001)
 	require.InDelta(t, 0.2, opts["temperature"], 0.0001)
 	require.InDelta(t, float64(20), opts["top_k"], 0.0001)
 	require.InDelta(t, 0.8, opts["top_p"], 0.0001)
 	require.InDelta(t, 1.3, opts["repeat_penalty"], 0.0001)
 	require.InDelta(t, float64(42), opts["seed"], 0.0001)
+
+	// Non-final tool turn must set top-level think=false (not under options).
+	_, err = client.Chat(context.Background(), []ollamaapi.Message{{Role: "user", Content: "test"}}, tools.NewRegistry(), false)
+	require.NoError(t, err)
+	var toolTurnBody map[string]any
+	require.NoError(t, json.Unmarshal(getBody(), &toolTurnBody))
+	require.Equal(t, false, toolTurnBody["think"])
+	toolOpts, _ := toolTurnBody["options"].(map[string]any)
+	require.NotContains(t, toolOpts, "think")
 }
 
 func TestChat_ZeroTemperatureIsIncluded(t *testing.T) {
@@ -379,12 +391,14 @@ func TestChat_NilInferenceOptionsOmitted(t *testing.T) {
 	require.NoError(t, json.Unmarshal(getBody(), &body))
 	opts, _ := body["options"].(map[string]any)
 	require.NotContains(t, opts, "num_ctx")
+	require.NotContains(t, opts, "num_predict")
 	require.NotContains(t, opts, "temperature")
 	require.NotContains(t, opts, "top_k")
 	require.NotContains(t, opts, "top_p")
 	require.NotContains(t, opts, "repeat_penalty")
 	require.NotContains(t, opts, "seed")
 	require.NotContains(t, opts, "think")
+	require.NotContains(t, body, "think")
 }
 
 // ─── buildTools (exercised via Chat which calls buildTools) ───────────────────

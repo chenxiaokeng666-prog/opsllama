@@ -52,10 +52,11 @@ const (
 
 // KubeClients bundles the Kubernetes clientsets for a single cluster.
 type KubeClients struct {
-	Kube       kubernetes.Interface
-	Metrics    metricsclient.Interface
-	Dynamic    dynamic.Interface
-	RESTConfig *rest.Config // a copy of the config used to build clients (may include transport wrappers), retained for tools that need direct REST access (e.g. Helm)
+	ClusterName string
+	Kube        kubernetes.Interface
+	Metrics     metricsclient.Interface
+	Dynamic     dynamic.Interface
+	RESTConfig  *rest.Config // a copy of the config used to build clients (may include transport wrappers), retained for tools that need direct REST access (e.g. Helm)
 }
 
 // NewKubeClientsFromEKS builds Kubernetes clients from an EKS DescribeCluster
@@ -89,7 +90,12 @@ func NewKubeClientsFromEKS(ctx context.Context, cluster *eksTypes.Cluster, awsCl
 		},
 	}
 
-	return buildClients(restCfg)
+	kc, err := buildClients(restCfg)
+	if err != nil {
+		return nil, err
+	}
+	kc.ClusterName = safeStr(cluster.Name)
+	return kc, nil
 }
 
 // getEKSToken generates a short-lived EKS bearer token by presigning an STS
@@ -147,7 +153,20 @@ func NewKubeClientsFromKubeconfig(kubeconfigPath, contextName string) (*KubeClie
 		return nil, fmt.Errorf("kube: build rest config: %w", err)
 	}
 
-	return buildClients(restCfg)
+	kc, err := buildClients(restCfg)
+	if err != nil {
+		return nil, err
+	}
+	effectiveCtx := contextName
+	if effectiveCtx == "" {
+		effectiveCtx = rawCfg.CurrentContext
+	}
+	if ctxObj, ok := rawCfg.Contexts[effectiveCtx]; ok && ctxObj.Cluster != "" {
+		kc.ClusterName = ctxObj.Cluster
+	} else {
+		kc.ClusterName = effectiveCtx
+	}
+	return kc, nil
 }
 
 // validateKubeconfig rejects unsafe authentication modes.

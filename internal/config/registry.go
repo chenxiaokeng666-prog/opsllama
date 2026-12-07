@@ -88,6 +88,7 @@ var baseFields = []Field{
 
 	// Inference
 	{Key: "num-ctx", Kind: KindInt, Default: DefaultNumCtx, Group: groupInference, Desc: "Context window size in tokens (0 = server default)"},
+	{Key: "num-predict", Kind: KindInt, Default: DefaultNumPredict, Group: groupInference, Desc: "Max tokens to generate per turn (0 = server default)"},
 	{Key: "temperature", Kind: KindFloat, Default: DefaultTemperature, Group: groupInference, Desc: "Sampling temperature 0.0-2.0 (lower = more deterministic)"},
 	{Key: "top-k", Kind: KindInt, Default: DefaultTopK, Group: groupInference, Desc: "Top-K sampling: tokens to consider per step (0 = disabled)"},
 	{Key: "top-p", Kind: KindFloat, Default: DefaultTopP, Group: groupInference, Desc: "Top-P nucleus sampling: cumulative probability cutoff"},
@@ -121,6 +122,7 @@ var baseFields = []Field{
 	// Observability
 	{Key: "enable-prometheus", Kind: KindBool, Default: false, Group: groupObservability, Desc: "Enable Prometheus tools (off by default)"},
 	{Key: "prometheus-url", Kind: KindString, Default: "", Group: groupObservability, Desc: "Prometheus base URL, e.g. http://prometheus.monitoring.svc:9090 (required with --enable-prometheus)"},
+	{Key: "prometheus-headers", Kind: KindString, Default: "", Group: groupObservability, Desc: "Comma-separated key=value headers for Prometheus API authentication", Secret: true},
 	{Key: "enable-mcp", Kind: KindBool, Default: false, Group: groupObservability, Desc: "Enable external MCP servers defined in --mcp-config (off by default)"},
 	{Key: "mcp-config", Kind: KindString, Default: "", Group: groupObservability, Desc: "Path to MCP servers JSON/YAML config (default: auto-discover .opsllama/mcp.json and ~/.config/opsllama/mcp.json)"},
 	{Key: "mcp-allow-mutating", Kind: KindBool, Default: false, Group: groupObservability, Desc: "Allow registering MCP tools not annotated read-only (off by default; requires --enable-mcp)"},

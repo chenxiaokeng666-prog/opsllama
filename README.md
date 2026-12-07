@@ -181,6 +181,9 @@ By default, opsllama connects to `http://localhost:11434` and uses `qwen3.8:27b`
 |------|-----|---------|
 | `--model` | `OPSLLAMA_MODEL` | `qwen3.8:27b` |
 | `--ollama-host` | `OPSLLAMA_OLLAMA_HOST` | `http://localhost:11434` |
+| `--num-ctx` | `OPSLLAMA_NUM_CTX` | `131072` (`128k` context window; `0` = server default) |
+| `--num-predict` | `OPSLLAMA_NUM_PREDICT` | `8192` (max tokens generated per turn; `0` = server default) |
+| `--enable-thinking` | `OPSLLAMA_ENABLE_THINKING` | `false` (off for fast tool turns, on for final synthesis; enable on all turns for deeper multi-source forensics) |
 
 **Tested models**
 
@@ -191,7 +194,7 @@ By default, opsllama connects to `http://localhost:11434` and uses `qwen3.8:27b`
 | `gemma4:26b` | Alternative | Fast, low-latency cluster triage with `--model gemma4:26b` |
 
 ### 2. Kubernetes access
-opsllama needs a standard kubeconfig or EKS credentials.
+opsllama needs an in-cluster ServiceAccount, a kubeconfig file, or EKS credentials.
 
 | Flag | Env | Default |
 |------|-----|---------|
@@ -201,6 +204,8 @@ opsllama needs a standard kubeconfig or EKS credentials.
 | `--namespace` | `OPSLLAMA_NAMESPACE` | (all) |
 | `--write-namespaces` | `OPSLLAMA_WRITE_NAMESPACES` | — (comma-separated; union with `--namespace`; required for gated write tools when `--namespace` is unset) |
 | `--proxy` | `OPSLLAMA_PROXY` | — (HTTP/HTTPS/SOCKS5 URL for outbound HTTP — tools, AWS SDK, OTLP HTTP; **not** the Ollama client, K8s API, or OTLP gRPC; takes precedence over `HTTPS_PROXY`) |
+
+> **GKE & cloud kubeconfig note:** For security, opsllama rejects kubeconfig `exec` plugins (such as `gke-gcloud-auth-plugin`) and deprecated `auth-provider` blocks. On GKE/AKS/other clusters, either deploy opsllama in-cluster (ServiceAccount auth is detected automatically) or use a short-lived static bearer-token / client-cert kubeconfig.
 
 ### 3. AWS Credentials (for EKS/metrics/logs)
 Required when using `--cluster` or enabling AWS-specific tools (CloudWatch, RDS, SQS, EC2, ECS, DynamoDB).
@@ -498,7 +503,7 @@ subjects:
 > belong to **both** `opsllama-readonly` and `opsllama-recovery` groups.
 
 ### 6. Secrets file (Secure Authentication)
-To prevent exposing credentials like `--datadog-headers`, `--newrelic-headers`, or `--otel-headers` in the process list (visible via `ps` on macOS/Linux or `/proc/<pid>/cmdline` on Linux), you can load them from a secure file.
+To prevent exposing credentials like `--prometheus-headers`, `--datadog-headers`, `--newrelic-headers`, or `--otel-headers` in the process list (visible via `ps` on macOS/Linux or `/proc/<pid>/cmdline` on Linux), you can load them from a secure file.
 
 | Flag | Env | Default |
 |------|-----|---------|
@@ -508,6 +513,9 @@ The secrets file must have **exactly `0600` permissions** (owner read/write only
 
 Example file (`/path/to/secrets.env`):
 ```env
+# Prometheus / Grafana Mimir proxy authentication headers
+PROMETHEUS_HEADERS=Authorization=Bearer xxx,X-Scope-OrgID=monitoring
+
 # Datadog API authentication headers
 DATADOG_HEADERS=DD-API-KEY=xxx,DD-APPLICATION-KEY=yyy
 
@@ -607,7 +615,7 @@ All gates are **off by default**. The AWS service gates (`--enable-cloudwatch` t
 | `--enable-flux` | `OPSLLAMA_ENABLE_FLUX` | `false` | `flux_list_kustomizations`, `flux_list_helmreleases` |
 | `--enable-keda` | `OPSLLAMA_ENABLE_KEDA` | `false` | KEDA ScaledObject/ScaledJob tools |
 | `--enable-karpenter` | `OPSLLAMA_ENABLE_KARPENTER` | `false` | Karpenter NodePool/NodeClaim tools |
-| `--enable-prometheus` | `OPSLLAMA_ENABLE_PROMETHEUS` | `false` | 7 Prometheus tools (requires `--prometheus-url`) |
+| `--enable-prometheus` | `OPSLLAMA_ENABLE_PROMETHEUS` | `false` | 7 Prometheus tools (requires `--prometheus-url`; optional `--prometheus-headers` / `OPSLLAMA_PROMETHEUS_HEADERS`) |
 | `--enable-mcp` | `OPSLLAMA_ENABLE_MCP` | `false` | External MCP server tools from `--mcp-config` (`mcp_<server>_<tool>`) |
 | `--mcp-allow-mutating` | `OPSLLAMA_MCP_ALLOW_MUTATING` | `false` | Allow non-read-only MCP tools (requires `--enable-mcp`) |
 | `--enable-datadog` | `OPSLLAMA_ENABLE_DATADOG` | `false` | Datadog tools (requires `--datadog-url` and `--datadog-headers`) |
@@ -749,16 +757,21 @@ Create `.opsllama/mcp.json` (or `~/.config/opsllama/mcp.json`, or pass `--mcp-co
     "grafana": {
       "url": "http://localhost:8000/mcp",
       "headers": {
-        "Authorization": "Bearer <token>"
+        "Authorization": "Bearer ${GRAFANA_MCP_TOKEN}"
       }
     },
     "custom-runbook": {
       "command": "/usr/local/bin/my-mcp-server",
-      "args": ["--readonly"]
+      "args": ["--readonly"],
+      "env": {
+        "API_TOKEN": "${MY_MCP_TOKEN}"
+      }
     }
   }
 }
 ```
+
+`${ENV_VAR}` placeholders inside `headers`, `env`, and `args` are expanded from the process environment at startup (failing with a clear error if a referenced variable is unset).
 
 Then run opsllama with `--enable-mcp`:
 

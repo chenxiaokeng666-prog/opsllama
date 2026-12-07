@@ -136,6 +136,43 @@ func TestClusterOverview_Healthy(t *testing.T) {
 	require.Equal(t, 0, overview.Pods.UnhealthyCount)
 }
 
+func TestClusterOverview_GKECSINodeReadyCondition(t *testing.T) {
+	kube := fake.NewSimpleClientset(
+		&corev1.Node{
+			ObjectMeta: metav1.ObjectMeta{Name: "gke-healthy"},
+			Status: corev1.NodeStatus{
+				Conditions: []corev1.NodeCondition{
+					{Type: corev1.NodeReady, Status: corev1.ConditionTrue},
+					{Type: corev1.NodeConditionType("pd.csi.storage.gke.io/Ready"), Status: corev1.ConditionTrue},
+					{Type: corev1.NodeMemoryPressure, Status: corev1.ConditionFalse},
+				},
+			},
+		},
+		&corev1.Node{
+			ObjectMeta: metav1.ObjectMeta{Name: "gke-pressured"},
+			Status: corev1.NodeStatus{
+				Conditions: []corev1.NodeCondition{
+					{Type: corev1.NodeReady, Status: corev1.ConditionTrue},
+					{Type: corev1.NodeConditionType("pd.csi.storage.gke.io/Ready"), Status: corev1.ConditionTrue},
+					{Type: corev1.NodeMemoryPressure, Status: corev1.ConditionTrue},
+				},
+			},
+		},
+	)
+
+	tool := k8stools.ClusterOverviewTool{}
+	args, _ := tool.Validate([]byte(`{}`))
+	env, err := tool.Execute(context.Background(), args, makeDeps(kube))
+	require.NoError(t, err)
+
+	var overview k8stools.ClusterOverview
+	require.NoError(t, json.Unmarshal(env.Data, &overview))
+	require.Equal(t, 2, overview.Nodes.TotalCount)
+	require.Equal(t, 1, overview.Nodes.HealthyCount)
+	require.Equal(t, 1, overview.Nodes.UnhealthyCount)
+	require.Equal(t, []string{"gke-pressured"}, overview.Nodes.UnhealthyNodes)
+}
+
 func TestClusterOverview_Unhealthy(t *testing.T) {
 	kube := fake.NewSimpleClientset(
 		// Unhealthy Node (NotReady + DiskPressure)
