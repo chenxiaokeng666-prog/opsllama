@@ -252,10 +252,14 @@ func TestTargetPreflight_MultiCluster_UnknownCluster(t *testing.T) {
 }
 
 type errorDiscovery struct {
-	discovery.DiscoveryInterface
+	discovery.DiscoveryInterfaces
 }
 
 func (errorDiscovery) ServerVersion() (*version.Info, error) {
+	return nil, errors.New("discovery error")
+}
+
+func (errorDiscovery) ServerVersionWithContext(context.Context) (*version.Info, error) {
 	return nil, errors.New("discovery error")
 }
 
@@ -263,8 +267,8 @@ type errDiscoveryKube struct {
 	*k8sfake.Clientset
 }
 
-func (e errDiscoveryKube) Discovery() discovery.DiscoveryInterface {
-	return errorDiscovery{DiscoveryInterface: e.Clientset.Discovery()}
+func (e errDiscoveryKube) Discovery() discovery.DiscoveryInterfaces {
+	return errorDiscovery{DiscoveryInterfaces: e.Clientset.Discovery()}
 }
 
 func TestTargetPreflight_DiscoveryError(t *testing.T) {

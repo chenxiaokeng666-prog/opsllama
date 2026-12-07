@@ -882,19 +882,19 @@ type mockPrometheusAPI struct {
 	rulesResult   *prometheusv1.RulesResult // inject a custom result to cover mapRuleToRow branches
 }
 
-func (m *mockPrometheusAPI) Query(ctx context.Context, query string, ts time.Time, opts ...prometheusv1.Option) (model.Value, prometheusv1.Warnings, error) {
+func (m *mockPrometheusAPI) Query(ctx context.Context, query string, ts time.Time, opts ...prometheusv1.Option) (model.Value, prometheusv1.Warnings, prometheusv1.Infos, error) {
 	if m.queryErr != nil {
-		return nil, nil, m.queryErr
+		return nil, nil, nil, m.queryErr
 	}
 	if m.queryVal != nil {
-		return m.queryVal, nil, nil
+		return m.queryVal, nil, nil, nil
 	}
 	return m.API.Query(ctx, query, ts, opts...)
 }
 
-func (m *mockPrometheusAPI) QueryRange(ctx context.Context, query string, r prometheusv1.Range, opts ...prometheusv1.Option) (model.Value, prometheusv1.Warnings, error) {
+func (m *mockPrometheusAPI) QueryRange(ctx context.Context, query string, r prometheusv1.Range, opts ...prometheusv1.Option) (model.Value, prometheusv1.Warnings, prometheusv1.Infos, error) {
 	if m.queryRangeErr != nil {
-		return nil, nil, m.queryRangeErr
+		return nil, nil, nil, m.queryRangeErr
 	}
 	return m.API.QueryRange(ctx, query, r, opts...)
 }
@@ -906,14 +906,14 @@ func (m *mockPrometheusAPI) Alerts(ctx context.Context) (prometheusv1.AlertsResu
 	return m.API.Alerts(ctx)
 }
 
-func (m *mockPrometheusAPI) Rules(ctx context.Context) (prometheusv1.RulesResult, error) {
+func (m *mockPrometheusAPI) Rules(ctx context.Context, matches []string) (prometheusv1.RulesResult, error) {
 	if m.rulesErr != nil {
 		return prometheusv1.RulesResult{}, m.rulesErr
 	}
 	if m.rulesResult != nil {
 		return *m.rulesResult, nil
 	}
-	return m.API.Rules(ctx)
+	return m.API.Rules(ctx, matches)
 }
 
 func TestQuery_ContextErrors(t *testing.T) {

@@ -223,7 +223,7 @@ func (ListRulesTool) Execute(ctx context.Context, args any, deps tools.Deps) (to
 		tctx, cancel := context.WithTimeout(ctx, defaultToolTimeout)
 		defer cancel()
 
-		res, err := deps.Prometheus.Rules(tctx)
+		res, err := deps.Prometheus.Rules(tctx, nil)
 		if err != nil {
 			return mapPrometheusError(ctx, err)
 		}

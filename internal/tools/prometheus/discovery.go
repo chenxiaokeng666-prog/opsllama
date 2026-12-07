@@ -107,7 +107,7 @@ func listMetrics(ctx context.Context, a ListMetricsArgs, deps tools.Deps) (tools
 	if len(meta) == 0 {
 		now := deps.Clock.Now()
 		start := now.Add(-lookbackWindow)
-		if vals, _, lvErr := deps.Prometheus.LabelValues(tctx, "__name__", nil, start, now); lvErr == nil {
+		if vals, _, _, lvErr := deps.Prometheus.LabelValues(tctx, "__name__", nil, start, now); lvErr == nil {
 			usedFallback = true
 			for _, v := range vals {
 				name := string(v)
@@ -202,7 +202,7 @@ func (GetLabelNamesTool) Execute(ctx context.Context, args any, deps tools.Deps)
 		tctx, cancel := context.WithTimeout(ctx, defaultToolTimeout)
 		defer cancel()
 
-		names, warnings, err := deps.Prometheus.LabelNames(tctx, matches, start, now)
+		names, warnings, _, err := deps.Prometheus.LabelNames(tctx, matches, start, now)
 		if err != nil {
 			return mapPrometheusError(ctx, err)
 		}
@@ -210,8 +210,9 @@ func (GetLabelNamesTool) Execute(ctx context.Context, args any, deps tools.Deps)
 		// Filter out internal __ labels — the model should not use them in filters.
 		userLabels := make([]string, 0, len(names))
 		for _, n := range names {
-			if !strings.HasPrefix(n, "__") {
-				userLabels = append(userLabels, n)
+			s := string(n)
+			if !strings.HasPrefix(s, "__") {
+				userLabels = append(userLabels, s)
 			}
 		}
 
@@ -305,7 +306,7 @@ func (GetLabelValuesTool) Execute(ctx context.Context, args any, deps tools.Deps
 		if a.Limit > 0 {
 			limitOpt = prometheusv1.WithLimit(uint64(a.Limit))
 		}
-		vals, warnings, err := deps.Prometheus.LabelValues(tctx, a.Label, matches, start, now, limitOpt)
+		vals, warnings, _, err := deps.Prometheus.LabelValues(tctx, a.Label, matches, start, now, limitOpt)
 		if err != nil {
 			return mapPrometheusError(ctx, err)
 		}

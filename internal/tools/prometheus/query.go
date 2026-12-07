@@ -107,7 +107,7 @@ func (QueryTool) Execute(ctx context.Context, args any, deps tools.Deps) (tools.
 		// Cap the number of returned series server-side so a broad LLM-generated
 		// PromQL expression cannot materialise an unbounded result before
 		// TruncateForModel has a chance to trim it.
-		val, warnings, err := deps.Prometheus.Query(qctx, a.Query, deps.Clock.Now(),
+		val, warnings, _, err := deps.Prometheus.Query(qctx, a.Query, deps.Clock.Now(),
 			prometheusv1.WithLimit(maxLimitCap))
 		return buildQueryEnvelope(ctx, val, warnings, err, "query returned", deps.Limits.MaxToolBytes)
 	})
@@ -216,7 +216,7 @@ func (QueryRangeTool) Execute(ctx context.Context, args any, deps tools.Deps) (t
 		// Cap the number of returned series server-side for the same reason as
 		// in QueryTool — the one-hour / 30s window already bounds samples per
 		// series, but not the number of series themselves.
-		val, warnings, err := deps.Prometheus.QueryRange(qctx, a.Query, prometheusv1.Range{
+		val, warnings, _, err := deps.Prometheus.QueryRange(qctx, a.Query, prometheusv1.Range{
 			Start: startT,
 			End:   endT,
 			Step:  step,
