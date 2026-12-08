@@ -4,9 +4,17 @@
 
 # opsllama
 
-[![CI](https://github.com/opsllama/opsllama/actions/workflows/ci.yml/badge.svg)](https://github.com/opsllama/opsllama/actions/workflows/ci.yml)
-[![Go Report Card](https://goreportcard.com/badge/github.com/opsllama/opsllama)](https://goreportcard.com/report/github.com/opsllama/opsllama)
-[![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](https://opensource.org/licenses/Apache-2.0)
+<p align="center">
+  <a href="https://github.com/opsllama/opsllama/actions/workflows/ci.yml"><img src="https://github.com/opsllama/opsllama/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
+  <a href="https://codecov.io/gh/opsllama/opsllama"><img src="https://codecov.io/gh/opsllama/opsllama/branch/main/graph/badge.svg" alt="Coverage" /></a>
+  <a href="https://sonarcloud.io/dashboard?id=opsllama_opsllama"><img src="https://sonarcloud.io/api/project_badges/measure?project=opsllama_opsllama&metric=alert_status" alt="Quality Gate" /></a>
+  <a href="https://securityscorecards.dev/viewer/?uri=github.com/opsllama/opsllama"><img src="https://api.securityscorecards.dev/projects/github.com/opsllama/opsllama/badge" alt="OpenSSF Scorecard" /></a>
+  <a href="https://www.bestpractices.dev/projects/17723"><img src="https://www.bestpractices.dev/projects/17723/badge" alt="OpenSSF Best Practices" /></a>
+  <a href="https://pkg.go.dev/github.com/opsllama/opsllama"><img src="https://pkg.go.dev/badge/github.com/opsllama/opsllama.svg" alt="Go Reference" /></a>
+  <a href="https://goreportcard.com/report/github.com/opsllama/opsllama"><img src="https://goreportcard.com/badge/github.com/opsllama/opsllama" alt="Go Report Card" /></a>
+  <a href="https://github.com/opsllama/opsllama/releases"><img src="https://img.shields.io/github/v/release/opsllama/opsllama" alt="Release" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/opsllama/opsllama" alt="License" /></a>
+</p>
 
 **opsllama** is an incident-triage CLI agent for Kubernetes and cloud infrastructure, built for local Ollama models. It inspects cluster resources, events, metrics, and logs through typed API clients and produces a structured diagnostic report. Shell commands (`os/exec`, `syscall`) are banned in agent and tool packages, and recovery actions such as rollout restarts or Helm rollbacks stay disabled unless explicitly enabled and scoped to target namespaces.
 
