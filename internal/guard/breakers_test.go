@@ -93,10 +93,10 @@ func TestIsOpenCircuit_UnrelatedErrorReturnsFalse(t *testing.T) {
 	require.False(t, guard.IsOpenCircuit(errors.New("network timeout")))
 }
 
-func TestDefaultBudget_AllFieldsNonZero(t *testing.T) {
+func TestDefaultBudget_SafeDefaults(t *testing.T) {
 	d := guard.DefaultBudget()
-	require.Positive(t, d.MaxIterations, "MaxIterations")
-	require.Positive(t, d.MaxToolCalls, "MaxToolCalls")
+	require.Zero(t, d.MaxIterations, "MaxIterations defaults to unlimited")
+	require.Zero(t, d.MaxToolCalls, "MaxToolCalls defaults to unlimited")
 	require.Positive(t, d.MaxRepeatedKey, "MaxRepeatedKey")
 	require.Positive(t, int64(d.MaxWallClock), "MaxWallClock")
 	require.Positive(t, d.MaxToolBytes, "MaxToolBytes")

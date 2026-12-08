@@ -364,11 +364,11 @@ func (c *Config) Validate() error {
 }
 
 func (c *Config) validateBudget(errs *[]string) {
-	if c.Budget.MaxIterations < 1 {
-		*errs = append(*errs, "max-iterations must be >= 1")
+	if c.Budget.MaxIterations < 0 {
+		*errs = append(*errs, "max-iterations must be >= 0")
 	}
-	if c.Budget.MaxToolCalls < 1 {
-		*errs = append(*errs, "max-tool-calls must be >= 1")
+	if c.Budget.MaxToolCalls < 0 {
+		*errs = append(*errs, "max-tool-calls must be >= 0")
 	}
 	if c.Budget.MaxRepeatedKey < 1 {
 		*errs = append(*errs, "max-repeated-calls must be >= 1")

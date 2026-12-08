@@ -37,10 +37,13 @@ type BudgetConfig struct {
 }
 
 // DefaultBudget returns safe defaults for an interactive run.
+// Turns and total tool calls default to 0 (unlimited) so local Ollama models
+// can finish multi-step diagnoses while repeated-call breakers, wall-clock
+// limits, byte caps, and context-token limits prevent runaway loops.
 func DefaultBudget() BudgetConfig {
 	return BudgetConfig{
-		MaxIterations:    30,
-		MaxToolCalls:     60,
+		MaxIterations:    0,
+		MaxToolCalls:     0,
 		MaxRepeatedKey:   3,
 		MaxWallClock:     15 * time.Minute,
 		MaxToolBytes:     512 * 1024, // 512 KB

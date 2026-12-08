@@ -184,8 +184,8 @@ func Fields() []Field {
 	// Append dynamic Budget fields
 	fields = append(
 		fields,
-		Field{Key: "max-iterations", Kind: KindInt, Default: def.MaxIterations, Group: groupBudget, Desc: "Max agent loop iterations"},
-		Field{Key: "max-tool-calls", Kind: KindInt, Default: def.MaxToolCalls, Group: groupBudget, Desc: "Max total tool calls"},
+		Field{Key: "max-iterations", Kind: KindInt, Default: def.MaxIterations, Group: groupBudget, Desc: "Max agent loop iterations (0 = unlimited)"},
+		Field{Key: "max-tool-calls", Kind: KindInt, Default: def.MaxToolCalls, Group: groupBudget, Desc: "Max total tool calls (0 = unlimited)"},
 		Field{Key: "max-repeated-calls", Kind: KindInt, Default: def.MaxRepeatedKey, Group: groupBudget, Desc: "Max repeated equivalent calls before breaker opens"},
 		Field{Key: "max-duration", Kind: KindDuration, Default: def.MaxWallClock / time.Second * time.Second, Group: groupBudget, Desc: "Max wall-clock run duration"},
 		Field{Key: "max-tool-bytes", Kind: KindInt, Default: def.MaxToolBytes, Group: groupBudget, Desc: "Max cumulative tool output bytes"},

@@ -22,9 +22,11 @@ import (
 	"github.com/devops-thiago/opsllama/internal/guard"
 )
 
-// maxToolCallStreamIndex tracks guard.DefaultBudget().MaxToolCalls so streamed
-// tool-call indices remain reassemblable for a full turn.
-var maxToolCallStreamIndex = guard.DefaultBudget().MaxToolCalls
+const defaultMaxToolCallStreamIndex = 64
+
+// maxToolCallStreamIndex caps per-turn streamed tool-call indices so a turn stays
+// bounded even when DefaultBudget().MaxToolCalls is 0 (unlimited across runs).
+var maxToolCallStreamIndex = max(guard.DefaultBudget().MaxToolCalls, defaultMaxToolCallStreamIndex)
 
 // toolCallAccumulator reassembles tool calls that may arrive across multiple
 // stream chunks, keyed by function.index.
