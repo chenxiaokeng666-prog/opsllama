@@ -20,6 +20,7 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
 
@@ -278,6 +279,14 @@ func scrubLabelValue(labelKey, value string) string {
 
 // validateMetricName checks that a metric name is non-empty, within length
 // limits, and matches the standard Prometheus metric-name regex.
+// metricNameSelector returns the series selector {__name__="<metric>"}. The
+// name is quoted with strconv.Quote, whose escapes PromQL string literals
+// accept, so the selector stays well-formed on its own rather than relying on
+// validateMetricName having run first.
+func metricNameSelector(metric string) string {
+	return `{__name__=` + strconv.Quote(metric) + `}`
+}
+
 func validateMetricName(metric string) *tools.Envelope {
 	if metric == "" {
 		return nil

@@ -195,8 +195,7 @@ func (GetLabelNamesTool) Execute(ctx context.Context, args any, deps tools.Deps)
 
 		var matches []string
 		if a.Metric != "" {
-			// validateMetricName in Validate ensures a.Metric is safe to embed here.
-			matches = []string{`{__name__="` + a.Metric + `"}`}
+			matches = []string{metricNameSelector(a.Metric)}
 		}
 
 		tctx, cancel := context.WithTimeout(ctx, defaultToolTimeout)
@@ -287,8 +286,7 @@ func (GetLabelValuesTool) Execute(ctx context.Context, args any, deps tools.Deps
 
 		var matches []string
 		if a.Metric != "" {
-			// validateMetricName in Validate ensures a.Metric is safe to embed here.
-			matches = []string{`{__name__="` + a.Metric + `"}`}
+			matches = []string{metricNameSelector(a.Metric)}
 		}
 
 		tctx, cancel := context.WithTimeout(ctx, defaultToolTimeout)
