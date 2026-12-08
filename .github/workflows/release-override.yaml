@@ -23,12 +23,15 @@ on:
         required: false
         default: false
 
+# Read-only by default; the job below declares the write access it needs.
 permissions:
-  contents: write
-  pull-requests: write
+  contents: read
 
 jobs:
   override:
+    permissions:
+      contents: write
+      pull-requests: write
     name: Open release PR
     runs-on: ubuntu-latest
     steps:

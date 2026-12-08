@@ -5,12 +5,15 @@ on:
     branches:
       - main
 
+# Read-only by default; the job below declares the write access it needs.
 permissions:
-  contents: write
-  pull-requests: write
+  contents: read
 
 jobs:
   release-please:
+    permissions:
+      contents: write
+      pull-requests: write
     name: Release Please
     runs-on: ubuntu-latest
     env:

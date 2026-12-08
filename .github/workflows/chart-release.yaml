@@ -25,10 +25,9 @@ on:
         required: false
         default: false
 
+# Read-only by default; the job below declares the write access it needs.
 permissions:
   contents: read
-  packages: write
-  id-token: write # keyless cosign signing
 
 env:
   REGISTRY: ghcr.io
@@ -37,6 +36,10 @@ env:
 
 jobs:
   chart-release:
+    permissions:
+      contents: read
+      packages: write
+      id-token: write # keyless cosign signing
     name: Package & publish chart
     runs-on: ubuntu-latest
     steps:
