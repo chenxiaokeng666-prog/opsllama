@@ -25,7 +25,7 @@ jobs:
   # ─── Build, push, sign ──────────────────────────────────────────────────────
   build:
     name: Build & push image
-    runs-on: ${{ (vars.RUNNER && startsWith(vars.RUNNER, '[') && fromJSON(vars.RUNNER)) || vars.RUNNER || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     permissions:
       contents: read    # release-asset upload lives in the release-assets job
       packages: write   # push to ghcr.io
@@ -237,7 +237,7 @@ jobs:
     name: Attach SBOMs to release
     needs: [build]
     if: github.ref_type == 'tag'
-    runs-on: ${{ (vars.RUNNER && startsWith(vars.RUNNER, '[') && fromJSON(vars.RUNNER)) || vars.RUNNER || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     permissions:
       contents: write   # attach the SBOM to the GitHub release
     steps:
@@ -291,7 +291,7 @@ jobs:
     name: Build provenance
     needs: [build]
     if: github.ref_type == 'tag'
-    runs-on: ${{ (vars.RUNNER && startsWith(vars.RUNNER, '[') && fromJSON(vars.RUNNER)) || vars.RUNNER || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     permissions:
       id-token: write       # keyless signing of the attestation
       attestations: write   # record the attestation against the repository

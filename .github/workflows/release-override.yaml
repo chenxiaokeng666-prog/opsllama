@@ -30,7 +30,7 @@ permissions:
 jobs:
   override:
     name: Open release PR
-    runs-on: ${{ (vars.RUNNER && startsWith(vars.RUNNER, '[') && fromJSON(vars.RUNNER)) || vars.RUNNER || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     steps:
       - name: Checkout
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
@@ -60,8 +60,7 @@ jobs:
           # The manifest is the pipeline's own source of truth -- release-please
           # maintains it and this workflow rewrites it -- so it always reflects
           # the current version, rc lines included.
-          # Parsed with sed rather than jq: runs-on honours vars.RUNNER, so a
-          # self-hosted runner is not guaranteed to have jq. The manifest is a
+          # Parsed with sed so the step needs no extra tools. The manifest is a
           # fixed, single-entry document, matching how chart-release.yaml reads
           # the chart version.
           baseline="$(sed -n 's/.*"\."[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' \
