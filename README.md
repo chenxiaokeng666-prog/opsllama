@@ -10,8 +10,6 @@
   <a href="https://sonarcloud.io/dashboard?id=opsllama_opsllama"><img src="https://sonarcloud.io/api/project_badges/measure?project=opsllama_opsllama&metric=alert_status" alt="Quality Gate" /></a>
   <a href="https://securityscorecards.dev/viewer/?uri=github.com/opsllama/opsllama"><img src="https://api.securityscorecards.dev/projects/github.com/opsllama/opsllama/badge" alt="OpenSSF Scorecard" /></a>
   <a href="https://www.bestpractices.dev/projects/17723"><img src="https://www.bestpractices.dev/projects/17723/badge" alt="OpenSSF Best Practices" /></a>
-  <a href="https://pkg.go.dev/github.com/opsllama/opsllama"><img src="https://pkg.go.dev/badge/github.com/opsllama/opsllama.svg" alt="Go Reference" /></a>
-  <a href="https://goreportcard.com/report/github.com/opsllama/opsllama"><img src="https://goreportcard.com/badge/github.com/opsllama/opsllama" alt="Go Report Card" /></a>
   <a href="https://github.com/opsllama/opsllama/releases"><img src="https://img.shields.io/github/v/release/opsllama/opsllama" alt="Release" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/github/license/opsllama/opsllama" alt="License" /></a>
 </p>
