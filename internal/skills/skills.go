@@ -325,3 +325,16 @@ func (c *Catalog) PromptIndex() string {
 	}
 	return b.String()
 }
+
+// PromptSection formats the Available Skills system-prompt appendix for this
+// catalog, or returns "" when the catalog is empty.
+func (c *Catalog) PromptSection() string {
+	idx := c.PromptIndex()
+	if idx == "" {
+		return ""
+	}
+	return "\n\n## Available Skills (Mandatory Turn-1 Runbook Lookup)\n\n" +
+		"On your FIRST turn (in parallel with target_preflight, BEFORE calling generic k8s_* tools), " +
+		"check whether any skill below matches the user's incident. If one matches, you MUST call " +
+		"`read_skill` with its exact name and follow its runbook steps:\n\n" + idx
+}

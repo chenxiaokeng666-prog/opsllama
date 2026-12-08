@@ -747,11 +747,11 @@ func connectMCPServers(
 }
 
 func appendSkillsPrompt(base string, catalog *skills.Catalog) string {
-	idx := catalog.PromptIndex()
-	if idx == "" {
+	section := catalog.PromptSection()
+	if section == "" {
 		return base
 	}
-	return base + "\n\n## Available Skills\n\n" + idx + "\n\nUse the read_skill tool when a skill matches the incident."
+	return base + section
 }
 
 // applyFrontMatter applies instruction file front-matter overrides to cfg.

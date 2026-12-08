@@ -153,3 +153,31 @@ func TestDiscover_KubernetesConfigMapSymlinkLayout(t *testing.T) {
 		require.ErrorContains(t, err, "resolves outside")
 	})
 }
+
+func TestExamplesSkillsCatalog(t *testing.T) {
+	cat, err := skills.Discover([]string{filepath.Join("..", "..", "examples", "skills")})
+	require.NoError(t, err)
+
+	expected := []string{
+		"crashloop-oom-triage",
+		"gpu-triage",
+		"node-pressure-evictions",
+		"pending-pod-scheduling",
+		"rds-latency-saturation",
+		"rollout-gitops-regression",
+		"service-5xx-endpoints",
+	}
+	require.Equal(t, len(expected), cat.Len())
+
+	section := cat.PromptSection()
+	require.Contains(t, section, "## Available Skills")
+	require.Contains(t, section, "read_skill")
+
+	for _, name := range expected {
+		s, ok := cat.Get(name)
+		require.True(t, ok, "expected skill %q in examples/skills", name)
+		require.NotEmpty(t, s.Description)
+		require.NotEmpty(t, s.Body)
+		require.Contains(t, section, "**"+name+"**")
+	}
+}

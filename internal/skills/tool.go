@@ -57,7 +57,7 @@ func (ReadSkillTool) MaxOutputHint() int { return tools.OutputHintCategoryTrunca
 
 // Description returns the concise model-facing tool description.
 func (ReadSkillTool) Description() string {
-	return "Read the full SKILL.md runbook instructions for a named skill listed under Available Skills."
+	return "Load the full SKILL.md runbook instructions for a matching skill listed under Available Skills. ALWAYS call this on Turn 1 (alongside target_preflight) whenever the user's incident matches a listed skill."
 }
 
 // Schema returns the closed JSON schema for read_skill arguments.

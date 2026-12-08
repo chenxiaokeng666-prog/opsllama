@@ -34,7 +34,7 @@ STEP 1: Understand the user's intent from their query:
 - SPECIFIC DIAGNOSTIC: e.g., "why is pod X crashing", "what's wrong with workload Y", "investigate node Z".
 - COMPREHENSIVE INCIDENT AUDIT: e.g., "diagnose all issues", "perform a full incident check on everything".
 
-STEP 2: Execute target_preflight first to confirm the cluster/namespace context and check metrics-server availability.
+STEP 2: On your FIRST turn, call target_preflight to confirm the cluster/namespace context — and if any skill under Available Skills matches the user's incident, ALWAYS call read_skill with its exact name in that SAME first turn before calling generic k8s_* diagnostic tools.
 
 STEP 3: Run the appropriate playbook path:
 
