@@ -21,7 +21,10 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"strconv"
 	"strings"
+	"sync"
+	"time"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
 	eksTypes "github.com/aws/aws-sdk-go-v2/service/eks/types"
@@ -48,6 +51,21 @@ import (
 const (
 	eksClusterIDHeader = "x-k8s-aws-id"
 	eksPresignScheme   = "k8s-aws-v1." // bearer scheme prefix for EKS presigned STS tokens
+
+	// eksPresignExpiresSeconds is sent as X-Amz-Expires. The EKS token
+	// verifier rejects a presigned URL without it (it must be 0-900). Neither
+	// STS nor the verifier use its value: a presigned GetCallerIdentity URL is
+	// accepted until 15 minutes after X-Amz-Date. aws-iam-authenticator, which
+	// EKS runs to verify tokens, sends the same 60 and caches each token for
+	// 14 minutes (pkg/token/token.go, presignedURLExpiration). If a cached
+	// token is ever rejected early, eksBearerTransport regenerates it and
+	// retries once, so correctness does not depend on this behavior.
+	eksPresignExpiresSeconds = 60
+	// eksTokenLifetime is how long a presigned token is accepted.
+	eksTokenLifetime = 15 * time.Minute
+	// eksTokenRefreshBefore renews the token this long before it expires,
+	// leaving margin for clock skew and in-flight requests.
+	eksTokenRefreshBefore = 2 * time.Minute
 )
 
 // KubeClients bundles the Kubernetes clientsets for a single cluster.
@@ -77,16 +95,20 @@ func NewKubeClientsFromEKS(ctx context.Context, cluster *eksTypes.Cluster, awsCl
 		return nil, fmt.Errorf("kube: decode CA for cluster %q: %w", safeStr(cluster.Name), err)
 	}
 
-	tok, err := getEKSToken(ctx, awsClients.Config, safeStr(cluster.Name))
-	if err != nil {
+	// Generate the first token now so presign failures surface at connect
+	// time; later requests renew it before the 15-minute lifetime ends.
+	src := newEKSTokenSource(awsClients.Config, safeStr(cluster.Name))
+	if _, err := src.token(ctx); err != nil {
 		return nil, err
 	}
 
 	restCfg := &rest.Config{
-		Host:        safeStr(cluster.Endpoint),
-		BearerToken: tok,
+		Host: safeStr(cluster.Endpoint),
 		TLSClientConfig: rest.TLSClientConfig{
 			CAData: caData,
+		},
+		WrapTransport: func(rt http.RoundTripper) http.RoundTripper {
+			return &eksBearerTransport{src: src, inner: rt}
 		},
 	}
 
@@ -110,6 +132,8 @@ func getEKSToken(ctx context.Context, cfg aws.Config, clusterName string) (strin
 				o.APIOptions = append(
 					o.APIOptions,
 					smithyhttp.SetHeaderValue(eksClusterIDHeader, clusterName),
+					// Hoisted into the query string by the presigner.
+					smithyhttp.SetHeaderValue("X-Amz-Expires", strconv.Itoa(eksPresignExpiresSeconds)),
 				)
 			})
 		},
@@ -119,6 +143,106 @@ func getEKSToken(ctx context.Context, cfg aws.Config, clusterName string) (strin
 	}
 	return eksPresignScheme + base64.RawURLEncoding.EncodeToString([]byte(req.URL)), nil
 }
+
+// eksTokenSource caches an EKS bearer token and generates a new one shortly
+// before the current one expires, so runs longer than 15 minutes keep
+// authenticating.
+type eksTokenSource struct {
+	cfg         aws.Config
+	clusterName string
+	now         func() time.Time
+	generate    func(ctx context.Context, cfg aws.Config, clusterName string) (string, error)
+
+	mu        sync.Mutex
+	cached    string
+	refreshAt time.Time
+}
+
+func newEKSTokenSource(cfg aws.Config, clusterName string) *eksTokenSource {
+	return &eksTokenSource{cfg: cfg, clusterName: clusterName, now: time.Now, generate: getEKSToken}
+}
+
+func (s *eksTokenSource) token(ctx context.Context) (string, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	now := s.now()
+	if s.cached != "" && now.Before(s.refreshAt) {
+		return s.cached, nil
+	}
+	tok, err := s.generate(ctx, s.cfg, s.clusterName)
+	if err != nil {
+		return "", err
+	}
+	s.cached = tok
+	s.refreshAt = now.Add(eksTokenLifetime - eksTokenRefreshBefore)
+	return tok, nil
+}
+
+// invalidate drops the cached token if it is still tok, so the next call
+// generates a new one. Comparing first avoids discarding a token another
+// request has already renewed.
+func (s *eksTokenSource) invalidate(tok string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.cached == tok {
+		s.cached = ""
+	}
+}
+
+// eksBearerTransport sets the current EKS token as the bearer credential on
+// each request that does not already carry an Authorization header.
+type eksBearerTransport struct {
+	src   *eksTokenSource
+	inner http.RoundTripper
+}
+
+func (t *eksBearerTransport) RoundTrip(req *http.Request) (*http.Response, error) {
+	if req.Header.Get("Authorization") != "" {
+		return t.inner.RoundTrip(req)
+	}
+	tok, err := t.src.token(req.Context())
+	if err != nil {
+		return nil, err
+	}
+	resp, err := t.send(req, tok)
+	if err != nil || resp.StatusCode != http.StatusUnauthorized || !canReplay(req) {
+		return resp, err
+	}
+
+	// The token was rejected. Regenerate it and retry once; if the new token
+	// is rejected too, the 401 is returned and reported as an authentication
+	// failure.
+	t.src.invalidate(tok)
+	fresh, err := t.src.token(req.Context())
+	if err != nil || fresh == tok {
+		return resp, nil //nolint:nilerr // keep the original 401 when no new token is available
+	}
+	_, _ = io.Copy(io.Discard, resp.Body)
+	_ = resp.Body.Close()
+	return t.send(req, fresh)
+}
+
+func (t *eksBearerTransport) send(req *http.Request, tok string) (*http.Response, error) {
+	r := req.Clone(req.Context())
+	if req.Body != nil && req.GetBody != nil {
+		body, err := req.GetBody()
+		if err != nil {
+			return nil, err
+		}
+		r.Body = body
+	}
+	r.Header.Set("Authorization", "Bearer "+tok)
+	return t.inner.RoundTrip(r)
+}
+
+// canReplay reports whether req can be sent a second time: it has no body,
+// or its body can be recreated.
+func canReplay(req *http.Request) bool {
+	return req.Body == nil || req.Body == http.NoBody || req.GetBody != nil
+}
+
+// WrappedRoundTripper lets client-go reach the inner transport.
+func (t *eksBearerTransport) WrappedRoundTripper() http.RoundTripper { return t.inner }
 
 // NewKubeClientsInCluster builds Kubernetes clients from the pod's mounted
 // ServiceAccount token and cluster CA (in-cluster config). Returns
