@@ -94,7 +94,9 @@ func (GetLatencyMetricsTool) Execute(ctx context.Context, args any, deps tools.D
 	// One spec per (operation, percentile): all collapse into a single batched
 	// GetMetricData call so the latency tool trips the CloudWatch breaker once
 	// instead of once per stat.
-	specs := make([]cloudwatch.MetricSpec, 0, len(ops)*len(latencyStats))
+	// At most a handful of operations times a few percentiles, so there is no
+	// need for a precomputed capacity.
+	var specs []cloudwatch.MetricSpec
 	id := 0
 	for _, op := range ops {
 		dims := []cloudwatch.Dimension{
