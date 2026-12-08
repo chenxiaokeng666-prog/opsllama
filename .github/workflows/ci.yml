@@ -42,6 +42,48 @@ jobs:
             exit 1
           fi
 
+      # Developer Certificate of Origin: every commit in the pull request must
+      # carry a Signed-off-by line matching its author (git commit -s). Only the
+      # pull request's own commits are checked, not GitHub's merge commit.
+      # Commits a bot authored are exempt only in a pull request that same bot
+      # opened, so a commit cannot skip the check by claiming a bot's name.
+      - name: Check DCO sign-offs
+        env:
+          BASE_REF: ${{ github.base_ref }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
+        run: |
+          set -euo pipefail
+          # One git call for every commit's SHA, author and sign-offs (fields
+          # split by \x1f, records ended by \x1e). Assigned directly so a git
+          # failure fails the step instead of checking nothing.
+          log="$(git log --no-merges \
+            --format='%H%x1f%an%x1f%ae%x1f%(trailers:key=Signed-off-by,valueonly,separator=%x1d)%x1e' \
+            "origin/${BASE_REF}..${HEAD_SHA}")"
+          if [ -z "$log" ]; then
+            echo "::error::Found no commits between origin/${BASE_REF} and ${HEAD_SHA}; cannot check sign-offs."
+            exit 1
+          fi
+          fail=0
+          checked=0
+          while IFS=$'\x1f' read -r -d $'\x1e' sha author_name author_email signoffs; do
+            sha="${sha#$'\n'}"
+            checked=$((checked + 1))
+            if [ "$author_name" = "$PR_AUTHOR" ]; then
+              case "$PR_AUTHOR" in
+                'dependabot[bot]'|'github-actions[bot]'|'opsllama-release[bot]')
+                  echo "Exempt: ${sha:0:12} authored by $PR_AUTHOR in its own pull request"
+                  continue ;;
+              esac
+            fi
+            if ! printf '%s' "$signoffs" | grep -qiF "<${author_email}>"; then
+              echo "::error::Commit ${sha:0:12} by ${author_name} <${author_email}> has no Signed-off-by matching its author. Sign off with git commit -s; see CONTRIBUTING.md#developer-certificate-of-origin."
+              fail=1
+            fi
+          done <<< "$log"
+          echo "Checked ${checked} commit(s)."
+          exit "$fail"
+
   quick:
     name: Quick
     runs-on: ubuntu-latest
