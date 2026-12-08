@@ -1,0 +1,47 @@
+# OSV-Scanner configuration, also read by the OpenSSF Scorecard Vulnerabilities check.
+#
+# opsllama imports only the client package github.com/ollama/ollama/api and
+# calls Client.Chat, Client.List and Client.Show against an Ollama server that
+# the operator runs. The advisories below describe flaws in the Ollama server
+# itself (request handling, model loading, registry pulls). That code is not
+# executed by opsllama, and none of the advisories lists a fixed version.
+#
+# These entries document why each advisory does not apply. Re-check them when
+# upgrading github.com/ollama/ollama, and remove an entry if an advisory gains
+# a client-side symbol or a fixed version.
+
+[[IgnoredVulns]]
+id = "GO-2025-3557"
+reason = "CVE-2025-0315: unbounded resource allocation in the Ollama server's model loading. opsllama only uses the API client."
+
+[[IgnoredVulns]]
+id = "GO-2025-3558"
+reason = "CVE-2024-12055: out-of-bounds read when the Ollama server parses model files. opsllama only uses the API client."
+
+[[IgnoredVulns]]
+id = "GO-2025-3559"
+reason = "CVE-2025-0317: divide by zero in the Ollama server's model file handling. opsllama only uses the API client."
+
+[[IgnoredVulns]]
+id = "GO-2025-3582"
+reason = "CVE-2025-0312: null pointer dereference (DoS) in the Ollama server. opsllama only uses the API client."
+
+[[IgnoredVulns]]
+id = "GO-2025-3689"
+reason = "CVE-2024-8063: divide by zero in the Ollama server's model handling. opsllama only uses the API client."
+
+[[IgnoredVulns]]
+id = "GO-2025-3695"
+reason = "CVE-2025-1975: denial of service against the Ollama server. opsllama only uses the API client."
+
+[[IgnoredVulns]]
+id = "GO-2025-3824"
+reason = "CVE-2025-51471: token exposure in the Ollama server's registry authentication during model pulls. opsllama never pulls models; it only calls chat, list and show."
+
+[[IgnoredVulns]]
+id = "GO-2025-4251"
+reason = "CVE-2025-63389: missing authentication on the Ollama server's model management API. This concerns how the server is deployed, not the client opsllama uses; see SECURITY.md on keeping Ollama local or on a trusted network."
+
+[[IgnoredVulns]]
+id = "GO-2026-5750"
+reason = "CVE-2026-7020: path traversal in the Ollama server. opsllama only uses the API client."
