@@ -976,7 +976,9 @@ func warnIfExternalOllamaHost(raw string, logger *slog.Logger) {
 	}
 	toParse := trimmed
 	if !strings.Contains(toParse, "://") {
-		toParse = "http://" + toParse
+		// A bare host[:port] has no scheme; parse it as a scheme-relative URL so
+		// Hostname() works. Only the host is inspected; nothing is requested.
+		toParse = "//" + toParse
 	}
 	u, err := url.Parse(toParse)
 	if err != nil {
