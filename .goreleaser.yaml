@@ -95,7 +95,7 @@ homebrew_casks:
     binaries:
       - opsllama
     repository:
-      owner: devops-thiago
+      owner: opsllama
       name: homebrew-tap
       branch: main
       token: "{{ .Env.HOMEBREW_TAP_TOKEN }}"
