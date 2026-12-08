@@ -78,6 +78,11 @@ current standard-library security fixes, and CI builds with it via
   reject symlinks/reparse points, but inherits the parent directory's ACLs. Run
   opsllama with `--audit-file` inside a user-restricted directory on Windows.
 
+### Local Ollama and remote host caution
+
+- **Local Ollama only:** `opsllama` only talks to the Ollama API. Third-party cloud LLM SDKs and external APIs (OpenAI, Anthropic, Gemini) are not compiled in or supported.
+- **Non-localhost `--ollama-host`:** By default `opsllama` connects to `http://localhost:11434`. If you set `--ollama-host` or `OLLAMA_HOST` to a remote host, `opsllama` logs a startup warning because Kubernetes state and scrubbed tool outputs cross the network to that server. Run remote Ollama instances only over trusted private networks (VPN/VPC/TLS) with port access restricted.
+
 ### Known govulncheck findings
 
 #### GO-2025-4251, GO-2025-3824, GO-2025-3695, GO-2025-3689, GO-2025-3582, GO-2025-3559, GO-2025-3558, GO-2025-3557

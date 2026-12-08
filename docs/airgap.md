@@ -1,15 +1,17 @@
 # Air-gapped deployment
 
-opsllama is designed to run with a **local Ollama server** (`http://localhost:11434` by default). The Ollama client makes local HTTP calls only — it does not reach the public internet. The Ollama **server**, however, must have models available on disk before opsllama can run. Pulling a model (`ollama pull qwen3.8:27b`) contacts `registry.ollama.ai` and requires outbound internet access.
+`opsllama` is built for a **local Ollama server** (`http://localhost:11434` by default). External LLM APIs (OpenAI, Anthropic, Gemini) are not supported. Any local Ollama model with tool calling works (`qwen3.8:27b` below is just an example; `--model` and `--num-ctx` are configurable).
 
-This guide covers two common air-gapped scenarios:
+The Ollama client makes HTTP calls to `--ollama-host` and needs no public internet access at runtime, though models must already exist on disk. Running `ollama pull` contacts `registry.ollama.ai` and requires outbound internet access on the build machine. If you later point `--ollama-host` outside `localhost`, keep it on a trusted private network (VPC, VPN, or localhost) with TLS and access control, since cluster diagnostics are sent to that endpoint.
+
+This guide covers two air-gapped setups:
 
 | Scenario | Connectivity | Model transfer | AWS / K8s access |
 |----------|--------------|----------------|------------------|
 | **Local machine with VPN** | AWS APIs via VPN; general internet blocked or restricted | Pre-pull models over the VPN on a build machine; run Ollama locally | `--cluster` + `--region` via VPN |
 | **Inside-AWS private network** | VPC endpoints for AWS APIs; no internet gateway | Transfer models from a build machine via `scp`, USB, or S3 | `--cluster` + `--region` via VPC endpoints |
 
-Neither scenario assumes specific infrastructure (no hardcoded VPC endpoint IDs or proxy software).
+Neither setup assumes fixed infrastructure IDs or specific proxy software.
 
 ---
 
@@ -215,7 +217,7 @@ Set `--proxy` (or `HTTPS_PROXY` as a fallback) before starting opsllama so OTLP 
 | Ollama client (opsllama → Ollama) | No | Local HTTP to `--ollama-host` (default `http://localhost:11434`) |
 | Ollama server (model pull) | Yes, at install time | Pre-pull or transfer models; no pull needed at runtime |
 | Kubernetes API | No | Requires network path to API server (VPN, bastion, or in-VPC) |
-| AWS APIs | No* | *Requires AWS network path (VPC endpoints or VPN), not public internet |
+| `AWS APIs` | No* | *Requires AWS network path (VPC endpoints or VPN), not public internet |
 | Datadog / New Relic | Yes | SaaS APIs on the public internet |
 | Prometheus | Depends | Offline if endpoint is in-cluster or on-prem |
 | OTLP collector | Depends | Offline if collector is in-cluster; use `http/protobuf` behind HTTP proxies |
