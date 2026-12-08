@@ -24,10 +24,10 @@ import (
 	k8sfake "k8s.io/client-go/kubernetes/fake"
 	metricsfake "k8s.io/metrics/pkg/client/clientset/versioned/fake"
 
-	"github.com/devops-thiago/opsllama/internal/audit"
-	"github.com/devops-thiago/opsllama/internal/testfakes"
-	"github.com/devops-thiago/opsllama/internal/tools"
-	k8stools "github.com/devops-thiago/opsllama/internal/tools/k8s"
+	"github.com/opsllama/opsllama/internal/audit"
+	"github.com/opsllama/opsllama/internal/testfakes"
+	"github.com/opsllama/opsllama/internal/tools"
+	k8stools "github.com/opsllama/opsllama/internal/tools/k8s"
 )
 
 func buildDepsWithAudit(auditSink *testfakes.CaptureAudit) tools.Deps {

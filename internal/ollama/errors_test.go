@@ -24,7 +24,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/devops-thiago/opsllama/internal/ollama"
+	"github.com/opsllama/opsllama/internal/ollama"
 )
 
 func TestPing_ErrUnreachable(t *testing.T) {

@@ -35,12 +35,12 @@ import (
 
 	"github.com/spf13/viper"
 
-	"github.com/devops-thiago/opsllama/internal/audit"
-	"github.com/devops-thiago/opsllama/internal/clients"
-	"github.com/devops-thiago/opsllama/internal/config"
-	"github.com/devops-thiago/opsllama/internal/guard"
-	"github.com/devops-thiago/opsllama/internal/telemetry"
-	"github.com/devops-thiago/opsllama/internal/testfakes"
+	"github.com/opsllama/opsllama/internal/audit"
+	"github.com/opsllama/opsllama/internal/clients"
+	"github.com/opsllama/opsllama/internal/config"
+	"github.com/opsllama/opsllama/internal/guard"
+	"github.com/opsllama/opsllama/internal/telemetry"
+	"github.com/opsllama/opsllama/internal/testfakes"
 )
 
 // stubEKS is a clients.EKSAPI implementation that returns canned results,

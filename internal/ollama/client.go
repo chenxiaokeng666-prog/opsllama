@@ -24,8 +24,8 @@ import (
 	ollamaapi "github.com/ollama/ollama/api"
 	ollamamodel "github.com/ollama/ollama/types/model"
 
-	"github.com/devops-thiago/opsllama/internal/errwrap"
-	"github.com/devops-thiago/opsllama/internal/tools"
+	"github.com/opsllama/opsllama/internal/errwrap"
+	"github.com/opsllama/opsllama/internal/tools"
 )
 
 // Client wraps the Ollama API client with SRE-agent-specific logic.

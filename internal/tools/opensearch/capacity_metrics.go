@@ -21,8 +21,8 @@ import (
 
 	"github.com/aws/aws-sdk-go-v2/aws"
 
-	"github.com/devops-thiago/opsllama/internal/tools"
-	cwtools "github.com/devops-thiago/opsllama/internal/tools/cloudwatch"
+	"github.com/opsllama/opsllama/internal/tools"
+	cwtools "github.com/opsllama/opsllama/internal/tools/cloudwatch"
 )
 
 // GetCapacityMetricsArgs holds the arguments for opensearch_get_capacity_metrics.

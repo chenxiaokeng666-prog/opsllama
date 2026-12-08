@@ -20,7 +20,7 @@ import (
 	"fmt"
 	"strconv"
 
-	"github.com/devops-thiago/opsllama/internal/tools"
+	"github.com/opsllama/opsllama/internal/tools"
 )
 
 // metric name for the age of the oldest message in the queue (seconds).

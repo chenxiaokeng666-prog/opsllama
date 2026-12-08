@@ -23,7 +23,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/devops-thiago/opsllama/internal/guard"
+	"github.com/opsllama/opsllama/internal/guard"
 )
 
 func TestBudget_Iterations(t *testing.T) {

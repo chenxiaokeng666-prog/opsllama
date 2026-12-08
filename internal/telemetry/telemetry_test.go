@@ -35,7 +35,7 @@ import (
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/propagation"
 
-	"github.com/devops-thiago/opsllama/internal/telemetry"
+	"github.com/opsllama/opsllama/internal/telemetry"
 )
 
 func TestSetup_NoopWhenNoEndpoint(t *testing.T) {

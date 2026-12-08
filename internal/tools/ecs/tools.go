@@ -26,9 +26,9 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/ecs"
 	ecstypes "github.com/aws/aws-sdk-go-v2/service/ecs/types"
 
-	"github.com/devops-thiago/opsllama/internal/guard"
-	"github.com/devops-thiago/opsllama/internal/tools"
-	"github.com/devops-thiago/opsllama/internal/tools/cloudwatch"
+	"github.com/opsllama/opsllama/internal/guard"
+	"github.com/opsllama/opsllama/internal/tools"
+	"github.com/opsllama/opsllama/internal/tools/cloudwatch"
 )
 
 const (

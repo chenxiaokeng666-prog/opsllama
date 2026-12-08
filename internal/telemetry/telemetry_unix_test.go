@@ -27,7 +27,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"golang.org/x/sys/unix"
 
-	"github.com/devops-thiago/opsllama/internal/telemetry"
+	"github.com/opsllama/opsllama/internal/telemetry"
 )
 
 func TestSetup_LogFile_Symlink_Rejected(t *testing.T) {

@@ -29,7 +29,7 @@ jobs:
 
       # goreleaser is installed from its published release archive rather than
       # via goreleaser/goreleaser-action. Repository policy permits only actions
-      # owned by devops-thiago, created by GitHub, or verified in the GitHub
+      # owned by opsllama, created by GitHub, or verified in the GitHub
       # Marketplace; goreleaser publishes the canonical action for its own tool
       # without being a verified creator, so GitHub would reject the workflow
       # before it starts. internal/build/actions_policy_test.go is authoritative.

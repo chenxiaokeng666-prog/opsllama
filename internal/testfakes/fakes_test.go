@@ -19,8 +19,8 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/devops-thiago/opsllama/internal/audit"
-	"github.com/devops-thiago/opsllama/internal/testfakes"
+	"github.com/opsllama/opsllama/internal/audit"
+	"github.com/opsllama/opsllama/internal/testfakes"
 )
 
 func TestCaptureAudit_Emit(t *testing.T) {

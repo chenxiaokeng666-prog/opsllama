@@ -21,7 +21,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/devops-thiago/opsllama/internal/tools"
+	"github.com/opsllama/opsllama/internal/tools"
 )
 
 func TestMetricTurnBatch_IsMetricTurnCoalescer(t *testing.T) {

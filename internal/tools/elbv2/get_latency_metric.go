@@ -19,8 +19,8 @@ import (
 	"encoding/json"
 	"fmt"
 
-	"github.com/devops-thiago/opsllama/internal/tools"
-	cloudwatchtools "github.com/devops-thiago/opsllama/internal/tools/cloudwatch"
+	"github.com/opsllama/opsllama/internal/tools"
+	cloudwatchtools "github.com/opsllama/opsllama/internal/tools/cloudwatch"
 )
 
 // GetLatencyMetricArgs holds the arguments for elbv2_get_latency_metric.

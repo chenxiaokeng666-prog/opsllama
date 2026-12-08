@@ -26,9 +26,9 @@ import (
 	"strings"
 	"time"
 
-	mcpclient "github.com/devops-thiago/opsllama/internal/clients/mcp"
-	"github.com/devops-thiago/opsllama/internal/guard"
-	"github.com/devops-thiago/opsllama/internal/tools"
+	mcpclient "github.com/opsllama/opsllama/internal/clients/mcp"
+	"github.com/opsllama/opsllama/internal/guard"
+	"github.com/opsllama/opsllama/internal/tools"
 )
 
 const defaultCallTimeout = 30 * time.Second

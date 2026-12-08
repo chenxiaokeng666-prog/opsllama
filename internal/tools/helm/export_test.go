@@ -24,7 +24,7 @@ import (
 
 	helmstorage "helm.sh/helm/v3/pkg/storage"
 
-	"github.com/devops-thiago/opsllama/internal/tools"
+	"github.com/opsllama/opsllama/internal/tools"
 )
 
 // SetHelmStoreFn overrides the Helm store factory. Tests only.

@@ -20,7 +20,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/devops-thiago/opsllama/internal/guard"
+	"github.com/opsllama/opsllama/internal/guard"
 )
 
 func TestNewBreakers_AllFieldsPopulated(t *testing.T) {

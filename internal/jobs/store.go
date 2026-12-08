@@ -27,7 +27,7 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/devops-thiago/opsllama/internal/tools"
+	"github.com/opsllama/opsllama/internal/tools"
 )
 
 // JobFile is the on-disk representation of a job. It is exported so the CLI

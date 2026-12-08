@@ -20,8 +20,8 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/devops-thiago/opsllama/internal/tools"
-	cloudwatch "github.com/devops-thiago/opsllama/internal/tools/cloudwatch"
+	"github.com/opsllama/opsllama/internal/tools"
+	cloudwatch "github.com/opsllama/opsllama/internal/tools/cloudwatch"
 )
 
 const (

@@ -26,7 +26,7 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/lambda"
 	"github.com/aws/aws-sdk-go-v2/service/lambda/types"
 
-	"github.com/devops-thiago/opsllama/internal/tools"
+	"github.com/opsllama/opsllama/internal/tools"
 )
 
 // DescribeEventSourceMappingsArgs holds the arguments for lambda_describe_event_source_mappings.

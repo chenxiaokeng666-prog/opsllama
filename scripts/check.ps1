@@ -16,9 +16,9 @@ Run go, fmt, ./...
 Run go, vet, ./...
 Run go, test, "-count=1", "-shuffle=on", "-vet=off", "-p=$parallel", ./...
 Run go, test, "-count=1", "-shuffle=on", "-vet=off", "-p=$parallel", "-race",
-    github.com/devops-thiago/opsllama/internal/agent,
-    github.com/devops-thiago/opsllama/internal/guard,
-    github.com/devops-thiago/opsllama/internal/audit
+    github.com/opsllama/opsllama/internal/agent,
+    github.com/opsllama/opsllama/internal/guard,
+    github.com/opsllama/opsllama/internal/audit
 
 Copy-Item go.mod go.mod.bak -Force
 if (Test-Path go.sum) { Copy-Item go.sum go.sum.bak -Force }

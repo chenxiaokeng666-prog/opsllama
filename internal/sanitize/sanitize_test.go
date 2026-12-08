@@ -8,7 +8,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/devops-thiago/opsllama/internal/sanitize"
+	"github.com/opsllama/opsllama/internal/sanitize"
 )
 
 func TestScrubRedact(t *testing.T) {

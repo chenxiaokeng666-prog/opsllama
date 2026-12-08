@@ -1,4 +1,4 @@
-module github.com/devops-thiago/opsllama
+module github.com/opsllama/opsllama
 
 go 1.26.11
 

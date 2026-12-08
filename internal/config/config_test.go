@@ -27,8 +27,8 @@ import (
 	"github.com/spf13/viper"
 	"github.com/stretchr/testify/require"
 
-	"github.com/devops-thiago/opsllama/internal/config"
-	"github.com/devops-thiago/opsllama/internal/guard"
+	"github.com/opsllama/opsllama/internal/config"
+	"github.com/opsllama/opsllama/internal/guard"
 )
 
 func newViper() *viper.Viper {

@@ -26,11 +26,11 @@ import (
 	awssqs "github.com/aws/aws-sdk-go-v2/service/sqs"
 	"github.com/stretchr/testify/require"
 
-	"github.com/devops-thiago/opsllama/internal/clients"
-	"github.com/devops-thiago/opsllama/internal/guard"
-	"github.com/devops-thiago/opsllama/internal/testfakes"
-	"github.com/devops-thiago/opsllama/internal/tools"
-	sqstools "github.com/devops-thiago/opsllama/internal/tools/sqs"
+	"github.com/opsllama/opsllama/internal/clients"
+	"github.com/opsllama/opsllama/internal/guard"
+	"github.com/opsllama/opsllama/internal/testfakes"
+	"github.com/opsllama/opsllama/internal/tools"
+	sqstools "github.com/opsllama/opsllama/internal/tools/sqs"
 )
 
 // TestGetQueueDepth_RealSDK_OK drives sqs_get_queue_depth through a real AWS SDK

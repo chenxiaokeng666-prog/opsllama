@@ -24,12 +24,12 @@ import (
 	sdkmetric "go.opentelemetry.io/otel/sdk/metric"
 	"go.opentelemetry.io/otel/sdk/metric/metricdata"
 
-	"github.com/devops-thiago/opsllama/internal/agent"
-	"github.com/devops-thiago/opsllama/internal/guard"
-	ollama "github.com/devops-thiago/opsllama/internal/ollama"
-	"github.com/devops-thiago/opsllama/internal/prompt"
-	"github.com/devops-thiago/opsllama/internal/testfakes"
-	"github.com/devops-thiago/opsllama/internal/tools"
+	"github.com/opsllama/opsllama/internal/agent"
+	"github.com/opsllama/opsllama/internal/guard"
+	ollama "github.com/opsllama/opsllama/internal/ollama"
+	"github.com/opsllama/opsllama/internal/prompt"
+	"github.com/opsllama/opsllama/internal/testfakes"
+	"github.com/opsllama/opsllama/internal/tools"
 )
 
 type collectingMeter struct {

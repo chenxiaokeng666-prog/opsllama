@@ -29,11 +29,11 @@ import (
 	ddbtypes "github.com/aws/aws-sdk-go-v2/service/dynamodb/types"
 	"github.com/stretchr/testify/require"
 
-	"github.com/devops-thiago/opsllama/internal/clients"
-	"github.com/devops-thiago/opsllama/internal/guard"
-	"github.com/devops-thiago/opsllama/internal/testfakes"
-	"github.com/devops-thiago/opsllama/internal/tools"
-	ddbtools "github.com/devops-thiago/opsllama/internal/tools/dynamodb"
+	"github.com/opsllama/opsllama/internal/clients"
+	"github.com/opsllama/opsllama/internal/guard"
+	"github.com/opsllama/opsllama/internal/testfakes"
+	"github.com/opsllama/opsllama/internal/tools"
+	ddbtools "github.com/opsllama/opsllama/internal/tools/dynamodb"
 )
 
 func TestDescribeTable_RealSDK_OK(t *testing.T) {

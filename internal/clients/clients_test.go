@@ -39,7 +39,7 @@ import (
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 	"go.opentelemetry.io/otel/sdk/trace/tracetest"
 
-	"github.com/devops-thiago/opsllama/internal/clients"
+	"github.com/opsllama/opsllama/internal/clients"
 )
 
 // isolateAWSConfig points the SDK at a minimal temp config and explicitly sets

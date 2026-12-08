@@ -9,7 +9,7 @@ fullnameOverride: ""
 
 image:
   # -- Container image repository for opsllama.
-  repository: ghcr.io/devops-thiago/opsllama
+  repository: ghcr.io/opsllama/opsllama
   # -- Image pull policy.
   pullPolicy: IfNotPresent
   # -- Image tag. Defaults to the chart appVersion when left empty.

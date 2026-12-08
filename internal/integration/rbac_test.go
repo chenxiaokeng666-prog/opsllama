@@ -22,8 +22,8 @@ import (
 	"k8s.io/client-go/kubernetes"
 	"k8s.io/client-go/rest"
 
-	"github.com/devops-thiago/opsllama/internal/tools"
-	k8stools "github.com/devops-thiago/opsllama/internal/tools/k8s"
+	"github.com/opsllama/opsllama/internal/tools"
+	k8stools "github.com/opsllama/opsllama/internal/tools/k8s"
 )
 
 // TestRBACDeniedReturnsBlocked verifies that a service account without RBAC

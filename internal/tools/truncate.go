@@ -18,7 +18,7 @@ import (
 	"encoding/json"
 	"fmt"
 
-	"github.com/devops-thiago/opsllama/internal/sanitize"
+	"github.com/opsllama/opsllama/internal/sanitize"
 )
 
 // TruncateForModel marshals data to JSON and caps it at maxBytes.

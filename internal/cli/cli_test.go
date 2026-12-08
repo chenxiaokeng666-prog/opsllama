@@ -25,9 +25,9 @@ import (
 	"github.com/spf13/cobra"
 	"github.com/stretchr/testify/require"
 
-	"github.com/devops-thiago/opsllama/internal/cli"
-	"github.com/devops-thiago/opsllama/internal/jobs"
-	"github.com/devops-thiago/opsllama/internal/tools"
+	"github.com/opsllama/opsllama/internal/cli"
+	"github.com/opsllama/opsllama/internal/jobs"
+	"github.com/opsllama/opsllama/internal/tools"
 )
 
 func TestRootCmd_UsesPositionalArg(t *testing.T) {

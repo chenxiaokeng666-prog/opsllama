@@ -29,7 +29,7 @@ import (
 	metricsv1beta1 "k8s.io/metrics/pkg/apis/metrics/v1beta1"
 	metricsfake "k8s.io/metrics/pkg/client/clientset/versioned/fake"
 
-	k8stools "github.com/devops-thiago/opsllama/internal/tools/k8s"
+	k8stools "github.com/opsllama/opsllama/internal/tools/k8s"
 )
 
 func TestListWarningEvents_LimitsFetched(t *testing.T) {

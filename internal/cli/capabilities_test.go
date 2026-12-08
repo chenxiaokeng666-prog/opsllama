@@ -21,7 +21,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/devops-thiago/opsllama/internal/config"
+	"github.com/opsllama/opsllama/internal/config"
 )
 
 // captureCapabilityLog runs fn against a logger writing to a buffer and returns

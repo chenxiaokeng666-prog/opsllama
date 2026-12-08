@@ -19,7 +19,7 @@ import (
 
 	ollamaapi "github.com/ollama/ollama/api"
 
-	"github.com/devops-thiago/opsllama/internal/guard"
+	"github.com/opsllama/opsllama/internal/guard"
 )
 
 const defaultMaxToolCallStreamIndex = 64

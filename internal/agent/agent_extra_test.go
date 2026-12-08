@@ -30,13 +30,13 @@ import (
 	"go.opentelemetry.io/otel/metric"
 	"go.opentelemetry.io/otel/metric/noop"
 
-	ollamaclient "github.com/devops-thiago/opsllama/internal/ollama"
-	"github.com/devops-thiago/opsllama/internal/prompt"
+	ollamaclient "github.com/opsllama/opsllama/internal/ollama"
+	"github.com/opsllama/opsllama/internal/prompt"
 
-	"github.com/devops-thiago/opsllama/internal/agent"
-	"github.com/devops-thiago/opsllama/internal/guard"
-	"github.com/devops-thiago/opsllama/internal/testfakes"
-	"github.com/devops-thiago/opsllama/internal/tools"
+	"github.com/opsllama/opsllama/internal/agent"
+	"github.com/opsllama/opsllama/internal/guard"
+	"github.com/opsllama/opsllama/internal/testfakes"
+	"github.com/opsllama/opsllama/internal/tools"
 )
 
 // runLoopWithCtx is like runLoop but accepts an explicit context.

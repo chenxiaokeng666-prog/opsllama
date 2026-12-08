@@ -35,11 +35,11 @@ import (
 	"github.com/aws/smithy-go"
 	"github.com/stretchr/testify/require"
 
-	"github.com/devops-thiago/opsllama/internal/clients"
-	"github.com/devops-thiago/opsllama/internal/guard"
-	"github.com/devops-thiago/opsllama/internal/testfakes"
-	"github.com/devops-thiago/opsllama/internal/tools"
-	lambdatools "github.com/devops-thiago/opsllama/internal/tools/lambda"
+	"github.com/opsllama/opsllama/internal/clients"
+	"github.com/opsllama/opsllama/internal/guard"
+	"github.com/opsllama/opsllama/internal/testfakes"
+	"github.com/opsllama/opsllama/internal/tools"
+	lambdatools "github.com/opsllama/opsllama/internal/tools/lambda"
 )
 
 // Fakes

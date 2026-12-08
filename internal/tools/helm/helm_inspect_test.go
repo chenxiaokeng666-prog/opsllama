@@ -34,8 +34,8 @@ import (
 	k8s "k8s.io/client-go/kubernetes"
 	"k8s.io/client-go/rest"
 
-	"github.com/devops-thiago/opsllama/internal/tools"
-	helmtools "github.com/devops-thiago/opsllama/internal/tools/helm"
+	"github.com/opsllama/opsllama/internal/tools"
+	helmtools "github.com/opsllama/opsllama/internal/tools/helm"
 )
 
 // useStore installs store as the Helm backend and registers t.Cleanup to restore default.

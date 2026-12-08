@@ -19,8 +19,8 @@ import (
 	"encoding/json"
 	"fmt"
 
-	"github.com/devops-thiago/opsllama/internal/tools"
-	cwtools "github.com/devops-thiago/opsllama/internal/tools/cloudwatch"
+	"github.com/opsllama/opsllama/internal/tools"
+	cwtools "github.com/opsllama/opsllama/internal/tools/cloudwatch"
 )
 
 // GetInvocationMetricsArgs holds the arguments for lambda_get_invocation_metrics.

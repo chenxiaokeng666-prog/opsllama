@@ -19,7 +19,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/devops-thiago/opsllama/internal/instructions"
+	"github.com/opsllama/opsllama/internal/instructions"
 )
 
 func writeFile(t *testing.T, dir, name, content string) string {

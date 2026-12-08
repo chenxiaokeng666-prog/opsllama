@@ -24,8 +24,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/devops-thiago/opsllama/internal/guard"
-	"github.com/devops-thiago/opsllama/internal/httpproxy"
+	"github.com/opsllama/opsllama/internal/guard"
+	"github.com/opsllama/opsllama/internal/httpproxy"
 )
 
 // httpStatusErrFmt is the shared format for the Envelope.Error field built from

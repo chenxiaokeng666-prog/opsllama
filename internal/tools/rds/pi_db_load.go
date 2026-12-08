@@ -27,8 +27,8 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/pi"
 	pitypes "github.com/aws/aws-sdk-go-v2/service/pi/types"
 
-	"github.com/devops-thiago/opsllama/internal/tools"
-	cloudwatch "github.com/devops-thiago/opsllama/internal/tools/cloudwatch"
+	"github.com/opsllama/opsllama/internal/tools"
+	cloudwatch "github.com/opsllama/opsllama/internal/tools/cloudwatch"
 )
 
 const (

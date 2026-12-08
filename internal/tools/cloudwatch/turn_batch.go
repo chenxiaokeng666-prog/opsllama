@@ -20,7 +20,7 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/devops-thiago/opsllama/internal/tools"
+	"github.com/opsllama/opsllama/internal/tools"
 )
 
 // NamespacedMetricSpec identifies one metric series with its CloudWatch namespace.

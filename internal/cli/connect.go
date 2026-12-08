@@ -24,8 +24,8 @@ import (
 
 	"k8s.io/client-go/rest"
 
-	"github.com/devops-thiago/opsllama/internal/clients"
-	"github.com/devops-thiago/opsllama/internal/config"
+	"github.com/opsllama/opsllama/internal/clients"
+	"github.com/opsllama/opsllama/internal/config"
 )
 
 // newAWSClients is the constructor used to build AWS clients for the EKS path.

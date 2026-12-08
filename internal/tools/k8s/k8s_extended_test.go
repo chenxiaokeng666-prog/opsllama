@@ -42,9 +42,9 @@ import (
 	metricsv1beta1 "k8s.io/metrics/pkg/apis/metrics/v1beta1"
 	metricsfake "k8s.io/metrics/pkg/client/clientset/versioned/fake"
 
-	"github.com/devops-thiago/opsllama/internal/audit"
-	"github.com/devops-thiago/opsllama/internal/tools"
-	k8stools "github.com/devops-thiago/opsllama/internal/tools/k8s"
+	"github.com/opsllama/opsllama/internal/audit"
+	"github.com/opsllama/opsllama/internal/tools"
+	k8stools "github.com/opsllama/opsllama/internal/tools/k8s"
 )
 
 func makeFullDeps(kube *k8sfake.Clientset) tools.Deps {

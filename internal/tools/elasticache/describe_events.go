@@ -24,8 +24,8 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/elasticache"
 	ectypes "github.com/aws/aws-sdk-go-v2/service/elasticache/types"
 
-	"github.com/devops-thiago/opsllama/internal/tools"
-	cwtools "github.com/devops-thiago/opsllama/internal/tools/cloudwatch"
+	"github.com/opsllama/opsllama/internal/tools"
+	cwtools "github.com/opsllama/opsllama/internal/tools/cloudwatch"
 )
 
 const (

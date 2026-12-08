@@ -32,10 +32,10 @@ import (
 	"github.com/aws/smithy-go/encoding/cbor"
 	"github.com/stretchr/testify/require"
 
-	"github.com/devops-thiago/opsllama/internal/clients"
-	"github.com/devops-thiago/opsllama/internal/guard"
-	"github.com/devops-thiago/opsllama/internal/tools"
-	rdstools "github.com/devops-thiago/opsllama/internal/tools/rds"
+	"github.com/opsllama/opsllama/internal/clients"
+	"github.com/opsllama/opsllama/internal/guard"
+	"github.com/opsllama/opsllama/internal/tools"
+	rdstools "github.com/opsllama/opsllama/internal/tools/rds"
 )
 
 // describeDBInstancesXML is a minimal RDS DescribeDBInstances (awsquery/XML)

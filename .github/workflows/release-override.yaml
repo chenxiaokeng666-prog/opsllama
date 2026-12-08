@@ -229,7 +229,7 @@ jobs:
           rm -f .changelog-new.md
 
       # Uses the gh CLI rather than a create-pull-request action. Repository
-      # policy permits only actions owned by devops-thiago, created by GitHub,
+      # policy permits only actions owned by opsllama, created by GitHub,
       # or verified in the GitHub Marketplace, all SHA-pinned;
       # peter-evans/create-pull-request is none of those. gh is preinstalled on
       # runners and is already used by release-please.yaml.

@@ -44,9 +44,9 @@ import (
 	"go.opentelemetry.io/otel/trace"
 	nooptrace "go.opentelemetry.io/otel/trace/noop"
 
-	"github.com/devops-thiago/opsllama/internal/build"
-	"github.com/devops-thiago/opsllama/internal/httpproxy"
-	"github.com/devops-thiago/opsllama/internal/sanitize"
+	"github.com/opsllama/opsllama/internal/build"
+	"github.com/opsllama/opsllama/internal/httpproxy"
+	"github.com/opsllama/opsllama/internal/sanitize"
 )
 
 const (

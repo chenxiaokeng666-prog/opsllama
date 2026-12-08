@@ -26,7 +26,7 @@ import (
 	"github.com/spf13/cobra"
 	"github.com/spf13/viper"
 
-	"github.com/devops-thiago/opsllama/internal/config"
+	"github.com/opsllama/opsllama/internal/config"
 )
 
 // newConfigCmd builds the `config` parent command and its subcommands. v is the

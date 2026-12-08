@@ -29,11 +29,11 @@ import (
 	elbv2Types "github.com/aws/aws-sdk-go-v2/service/elasticloadbalancingv2/types"
 	"github.com/stretchr/testify/require"
 
-	"github.com/devops-thiago/opsllama/internal/clients"
-	"github.com/devops-thiago/opsllama/internal/guard"
-	"github.com/devops-thiago/opsllama/internal/tools"
-	cloudwatchtools "github.com/devops-thiago/opsllama/internal/tools/cloudwatch"
-	"github.com/devops-thiago/opsllama/internal/tools/elbv2"
+	"github.com/opsllama/opsllama/internal/clients"
+	"github.com/opsllama/opsllama/internal/guard"
+	"github.com/opsllama/opsllama/internal/tools"
+	cloudwatchtools "github.com/opsllama/opsllama/internal/tools/cloudwatch"
+	"github.com/opsllama/opsllama/internal/tools/elbv2"
 )
 
 // ─── fakes ────────────────────────────────────────────────────────────────────

@@ -19,9 +19,9 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/devops-thiago/opsllama/internal/tools"
-	cwtools "github.com/devops-thiago/opsllama/internal/tools/cloudwatch"
-	k8stools "github.com/devops-thiago/opsllama/internal/tools/k8s"
+	"github.com/opsllama/opsllama/internal/tools"
+	cwtools "github.com/opsllama/opsllama/internal/tools/cloudwatch"
+	k8stools "github.com/opsllama/opsllama/internal/tools/k8s"
 )
 
 func TestAnnotatedTools_MaxOutputHint(t *testing.T) {

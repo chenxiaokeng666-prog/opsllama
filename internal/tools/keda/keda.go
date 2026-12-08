@@ -22,8 +22,8 @@ import (
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 
-	"github.com/devops-thiago/opsllama/internal/tools"
-	"github.com/devops-thiago/opsllama/internal/tools/k8s/crd"
+	"github.com/opsllama/opsllama/internal/tools"
+	"github.com/opsllama/opsllama/internal/tools/k8s/crd"
 )
 
 var (

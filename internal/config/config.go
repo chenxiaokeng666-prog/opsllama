@@ -25,9 +25,9 @@ import (
 
 	"github.com/spf13/viper"
 
-	"github.com/devops-thiago/opsllama/internal/guard"
-	"github.com/devops-thiago/opsllama/internal/httpproxy"
-	"github.com/devops-thiago/opsllama/internal/telemetry"
+	"github.com/opsllama/opsllama/internal/guard"
+	"github.com/opsllama/opsllama/internal/httpproxy"
+	"github.com/opsllama/opsllama/internal/telemetry"
 )
 
 var (

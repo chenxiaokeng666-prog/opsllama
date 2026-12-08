@@ -24,7 +24,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/devops-thiago/opsllama/internal/config"
+	"github.com/opsllama/opsllama/internal/config"
 )
 
 func TestLoadSecretsFile_UnixErrorPaths(t *testing.T) {

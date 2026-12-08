@@ -21,8 +21,8 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/devops-thiago/opsllama/internal/tools"
-	k8stools "github.com/devops-thiago/opsllama/internal/tools/k8s"
+	"github.com/opsllama/opsllama/internal/tools"
+	k8stools "github.com/opsllama/opsllama/internal/tools/k8s"
 )
 
 // fakeJobStore implements tools.AsyncJobStore for tests.

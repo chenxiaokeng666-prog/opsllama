@@ -14,7 +14,7 @@
 
 package karpenter
 
-import "github.com/devops-thiago/opsllama/internal/tools/k8s/crd"
+import "github.com/opsllama/opsllama/internal/tools/k8s/crd"
 
 // conditionFields scans status.conditions for the entry matching condType and
 // returns its status and message strings (both "" when absent).

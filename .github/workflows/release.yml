@@ -19,7 +19,7 @@ permissions:
   contents: read
 
 env:
-  IMAGE_GHCR: ghcr.io/devops-thiago/opsllama
+  IMAGE_GHCR: ghcr.io/opsllama/opsllama
 
 jobs:
   # ─── Build, push, sign ──────────────────────────────────────────────────────
@@ -105,7 +105,7 @@ jobs:
       #
       # trivy is installed from its release archive rather than via
       # aquasecurity/trivy-action: repository policy permits only actions owned
-      # by devops-thiago, created by GitHub, or verified in the GitHub
+      # by opsllama, created by GitHub, or verified in the GitHub
       # Marketplace, and GitHub rejects anything else before the run starts.
       # internal/build/actions_policy_test.go is authoritative.
       #
@@ -278,7 +278,7 @@ jobs:
   #
   # This replaces slsa-framework/slsa-github-generator's reusable workflow, which
   # this repository cannot call: reusable workflows are held to a stricter rule
-  # than actions -- they must come from a repository owned by devops-thiago, with
+  # than actions -- they must come from a repository owned by opsllama, with
   # no allowance for GitHub-owned or Marketplace-verified publishers. The SLSA
   # generator therefore fails at startup, which is how it broke main.
   #
@@ -308,6 +308,6 @@ jobs:
       - name: Attest build provenance
         uses: actions/attest-build-provenance@977bb373ede98d70efdf65b84cb5f73e068dcc2a # v3.0.0
         with:
-          subject-name: ghcr.io/devops-thiago/opsllama
+          subject-name: ghcr.io/opsllama/opsllama
           subject-digest: ${{ needs.build.outputs.digest }}
           push-to-registry: true

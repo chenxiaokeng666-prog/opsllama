@@ -17,7 +17,7 @@ FROM --platform=$BUILDPLATFORM golang@sha256:dd1390438221f8eeb6ac8d2c298a22a55a7
 ARG TARGETOS
 ARG TARGETARCH
 
-# Version injected into github.com/devops-thiago/opsllama/internal/build.Version.
+# Version injected into github.com/opsllama/opsllama/internal/build.Version.
 ARG VERSION=dev
 
 WORKDIR /src
@@ -38,7 +38,7 @@ RUN --mount=type=cache,target=/go/pkg/mod \
     CGO_ENABLED=0 GOOS="${TARGETOS}" GOARCH="${TARGETARCH}" \
     go build \
       -trimpath \
-      -ldflags "-s -w -X github.com/devops-thiago/opsllama/internal/build.Version=${VERSION}" \
+      -ldflags "-s -w -X github.com/opsllama/opsllama/internal/build.Version=${VERSION}" \
       -o /out/opsllama \
       ./cmd/opsllama
 
@@ -49,7 +49,7 @@ FROM gcr.io/distroless/static-debian12@sha256:d093aa3e30dbadd3efe1310db061a14da6
 # overridden at build time by docker/metadata-action labels.
 LABEL org.opencontainers.image.title="opsllama" \
       org.opencontainers.image.description="Kubernetes diagnostic and recovery agent powered by local LLMs" \
-      org.opencontainers.image.source="https://github.com/devops-thiago/opsllama" \
+      org.opencontainers.image.source="https://github.com/opsllama/opsllama" \
       org.opencontainers.image.licenses="Apache-2.0" \
       org.opencontainers.image.vendor="Thiago Gonzaga"
 

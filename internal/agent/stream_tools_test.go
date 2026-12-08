@@ -22,8 +22,8 @@ import (
 	ollamaapi "github.com/ollama/ollama/api"
 	"github.com/stretchr/testify/require"
 
-	"github.com/devops-thiago/opsllama/internal/guard"
-	"github.com/devops-thiago/opsllama/internal/tools"
+	"github.com/opsllama/opsllama/internal/guard"
+	"github.com/opsllama/opsllama/internal/tools"
 )
 
 func TestIncrementalToolBatch_QueuesPendingOnSingleChunk(t *testing.T) {

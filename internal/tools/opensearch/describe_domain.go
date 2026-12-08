@@ -22,7 +22,7 @@ import (
 	"github.com/aws/aws-sdk-go-v2/aws"
 	ostypes "github.com/aws/aws-sdk-go-v2/service/opensearch/types"
 
-	"github.com/devops-thiago/opsllama/internal/tools"
+	"github.com/opsllama/opsllama/internal/tools"
 )
 
 // DescribeDomainArgs holds the arguments for opensearch_describe_domain.

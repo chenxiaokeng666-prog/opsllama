@@ -24,10 +24,10 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/devops-thiago/opsllama/internal/clients"
-	"github.com/devops-thiago/opsllama/internal/config"
-	"github.com/devops-thiago/opsllama/internal/telemetry"
-	"github.com/devops-thiago/opsllama/internal/testfakes"
+	"github.com/opsllama/opsllama/internal/clients"
+	"github.com/opsllama/opsllama/internal/config"
+	"github.com/opsllama/opsllama/internal/telemetry"
+	"github.com/opsllama/opsllama/internal/testfakes"
 )
 
 // TestInitRunContext_ECSStandalone_BuildsClient covers the kubeconfig

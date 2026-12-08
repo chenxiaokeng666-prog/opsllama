@@ -31,9 +31,9 @@ import (
 	"github.com/stretchr/testify/assert" //nolint:depguard
 	"github.com/stretchr/testify/require"
 
-	"github.com/devops-thiago/opsllama/internal/ollama"
-	"github.com/devops-thiago/opsllama/internal/testfakes"
-	"github.com/devops-thiago/opsllama/internal/tools"
+	"github.com/opsllama/opsllama/internal/ollama"
+	"github.com/opsllama/opsllama/internal/testfakes"
+	"github.com/opsllama/opsllama/internal/tools"
 )
 
 func newTestClient(t *testing.T, turns []testfakes.OllamaTurn) *ollama.Client {

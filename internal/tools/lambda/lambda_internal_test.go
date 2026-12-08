@@ -17,7 +17,7 @@ package lambda
 import (
 	"testing"
 
-	"github.com/devops-thiago/opsllama/internal/tools"
+	"github.com/opsllama/opsllama/internal/tools"
 )
 
 func TestFunctionNameFromARN(t *testing.T) {

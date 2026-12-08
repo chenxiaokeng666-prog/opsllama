@@ -26,8 +26,8 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	k8sfake "k8s.io/client-go/kubernetes/fake"
 
-	"github.com/devops-thiago/opsllama/internal/tools"
-	k8stools "github.com/devops-thiago/opsllama/internal/tools/k8s"
+	"github.com/opsllama/opsllama/internal/tools"
+	k8stools "github.com/opsllama/opsllama/internal/tools/k8s"
 )
 
 // notReadyDeps returns deps with a fake Deployment that has 0 ready replicas.

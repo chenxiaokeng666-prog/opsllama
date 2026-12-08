@@ -19,7 +19,7 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/devops-thiago/opsllama/internal/cli"
+	"github.com/opsllama/opsllama/internal/cli"
 )
 
 // osExit is a seam so tests can invoke main() without terminating the test

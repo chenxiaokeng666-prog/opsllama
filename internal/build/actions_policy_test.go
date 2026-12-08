@@ -30,28 +30,28 @@ import (
 // before the run starts, surfacing as a startup_failure with no logs and no
 // jobs — a confusing failure this test turns into a normal test failure.
 //
-// Owners are limited to devops-thiago, GitHub itself, and Marketplace-verified
+// Owners are limited to opsllama, GitHub itself, and Marketplace-verified
 // creators. Notably absent: golang and golangci. Both publish the canonical
 // action for their own tool, but neither is a verified creator, so
 // golangci/golangci-lint-action and golang/govulncheck-action are blocked.
 // Both tools are installed with `go install` at a pinned version instead, which
 // the Go checksum database verifies.
 var allowedActionOwners = map[string]string{
-	"devops-thiago": "repository owner",
-	"actions":       "GitHub official",
-	"github":        "GitHub official",
-	"azure":         "verified (Microsoft)",
-	"sigstore":      "verified (Sigstore)",
-	"googleapis":    "verified (Google)",
-	"codecov":       "verified (Codecov)",
-	"SonarSource":   "verified (Sonar)",
-	"docker":        "verified (Docker)",
-	"aws-actions":   "verified (AWS)",
-	"ossf":          "verified (OpenSSF)",
+	"opsllama":    "repository owner",
+	"actions":     "GitHub official",
+	"github":      "GitHub official",
+	"azure":       "verified (Microsoft)",
+	"sigstore":    "verified (Sigstore)",
+	"googleapis":  "verified (Google)",
+	"codecov":     "verified (Codecov)",
+	"SonarSource": "verified (Sonar)",
+	"docker":      "verified (Docker)",
+	"aws-actions": "verified (AWS)",
+	"ossf":        "verified (OpenSSF)",
 }
 
 // repoOwner is the only owner permitted to publish reusable workflows used here.
-const repoOwner = "devops-thiago"
+const repoOwner = "opsllama"
 
 var (
 	usesRE = regexp.MustCompile(`(?m)^\s*(?:-\s+)?uses:\s*(\S+)`)
@@ -92,7 +92,7 @@ func TestWorkflowActions_PinnedAndAllowed(t *testing.T) {
 
 			// Reusable workflows (owner/repo/.github/workflows/x.yml@ref) are held
 			// to a stricter rule than actions: they must come from a repository
-			// owned by devops-thiago, with no allowance for GitHub-owned or
+			// owned by opsllama, with no allowance for GitHub-owned or
 			// Marketplace-verified publishers. This test previously exempted
 			// slsa-framework on the assumption its generator self-verifies, and
 			// that exemption is exactly why a blocked reusable workflow reached

@@ -22,9 +22,9 @@ import (
 	"github.com/spf13/cobra"
 	"github.com/spf13/viper"
 
-	"github.com/devops-thiago/opsllama/internal/config"
-	"github.com/devops-thiago/opsllama/internal/guard"
-	"github.com/devops-thiago/opsllama/internal/instructions"
+	"github.com/opsllama/opsllama/internal/config"
+	"github.com/opsllama/opsllama/internal/guard"
+	"github.com/opsllama/opsllama/internal/instructions"
 )
 
 func loadDefaultConfig(t *testing.T) (*config.Config, error) {

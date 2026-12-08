@@ -24,7 +24,7 @@ import (
 	"github.com/spf13/viper"
 	"github.com/stretchr/testify/require"
 
-	"github.com/devops-thiago/opsllama/internal/config"
+	"github.com/opsllama/opsllama/internal/config"
 )
 
 func TestParseSecrets(t *testing.T) {

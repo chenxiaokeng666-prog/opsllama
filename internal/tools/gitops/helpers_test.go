@@ -30,9 +30,9 @@ import (
 	dynamicfake "k8s.io/client-go/dynamic/fake"
 	k8stesting "k8s.io/client-go/testing"
 
-	"github.com/devops-thiago/opsllama/internal/guard"
-	toolspkg "github.com/devops-thiago/opsllama/internal/tools"
-	"github.com/devops-thiago/opsllama/internal/tools/gitops"
+	"github.com/opsllama/opsllama/internal/guard"
+	toolspkg "github.com/opsllama/opsllama/internal/tools"
+	"github.com/opsllama/opsllama/internal/tools/gitops"
 )
 
 // makeUnstructured wraps a raw object map into a runtime.Object for the fake dynamic client.

@@ -24,7 +24,7 @@ import (
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 
-	"github.com/devops-thiago/opsllama/internal/testfakes"
+	"github.com/opsllama/opsllama/internal/testfakes"
 )
 
 func TestDynamicDeps(t *testing.T) {

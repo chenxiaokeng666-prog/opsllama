@@ -24,8 +24,8 @@ import (
 	awssqs "github.com/aws/aws-sdk-go-v2/service/sqs"
 	"github.com/stretchr/testify/require"
 
-	"github.com/devops-thiago/opsllama/internal/tools"
-	sqstools "github.com/devops-thiago/opsllama/internal/tools/sqs"
+	"github.com/opsllama/opsllama/internal/tools"
+	sqstools "github.com/opsllama/opsllama/internal/tools/sqs"
 )
 
 // metricTools returns the two CloudWatch-backed metric tools for table tests.

@@ -6,9 +6,9 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/devops-thiago/opsllama/internal/registry"
-	"github.com/devops-thiago/opsllama/internal/tools"
-	helmtools "github.com/devops-thiago/opsllama/internal/tools/helm"
+	"github.com/opsllama/opsllama/internal/registry"
+	"github.com/opsllama/opsllama/internal/tools"
+	helmtools "github.com/opsllama/opsllama/internal/tools/helm"
 )
 
 func TestRegisterStandard_BaselineTools(t *testing.T) {

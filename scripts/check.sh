@@ -38,9 +38,9 @@ fi
 run "$GO" vet ./...
 run "$GO" test -count=1 -shuffle=on -vet=off -p=$(nproc) ./...
 run "$GO" test -count=1 -shuffle=on -vet=off -p=$(nproc) -race \
-  github.com/devops-thiago/opsllama/internal/agent \
-  github.com/devops-thiago/opsllama/internal/guard \
-  github.com/devops-thiago/opsllama/internal/audit
+  github.com/opsllama/opsllama/internal/agent \
+  github.com/opsllama/opsllama/internal/guard \
+  github.com/opsllama/opsllama/internal/audit
 
 run "$GO" mod tidy
 if ! diff -q go.mod go.mod.bak > /dev/null 2>&1 || ! diff -q go.sum go.sum.bak > /dev/null 2>&1; then

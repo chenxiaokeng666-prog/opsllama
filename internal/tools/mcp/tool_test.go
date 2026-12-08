@@ -22,10 +22,10 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	mcpclient "github.com/devops-thiago/opsllama/internal/clients/mcp"
-	"github.com/devops-thiago/opsllama/internal/guard"
-	"github.com/devops-thiago/opsllama/internal/tools"
-	mcptools "github.com/devops-thiago/opsllama/internal/tools/mcp"
+	mcpclient "github.com/opsllama/opsllama/internal/clients/mcp"
+	"github.com/opsllama/opsllama/internal/guard"
+	"github.com/opsllama/opsllama/internal/tools"
+	mcptools "github.com/opsllama/opsllama/internal/tools/mcp"
 )
 
 type fakeCaller struct {

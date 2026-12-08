@@ -1,6 +1,6 @@
 # opsllama Helm chart
 
-Installs the [opsllama](https://github.com/devops-thiago/opsllama) autonomous SRE
+Installs the [opsllama](https://github.com/opsllama/opsllama) autonomous SRE
 diagnostic agent into a Kubernetes cluster so it can assess the cluster via its
 in-cluster `ServiceAccount` with minimal operator intervention.
 
@@ -28,7 +28,7 @@ The chart provisions:
 
 ```bash
 # From the GHCR OCI registry:
-helm install opsllama oci://ghcr.io/devops-thiago/charts/opsllama \
+helm install opsllama oci://ghcr.io/opsllama/charts/opsllama \
   --namespace opsllama --create-namespace
 
 # Or from a local checkout:
@@ -194,7 +194,7 @@ The file is mounted at `/etc/opsllama/AGENTS.md` and exposed via
 | --- | --- | --- |
 | `nameOverride` | `""` | Override the chart name used in resource names. |
 | `fullnameOverride` | `""` | Override the fully qualified release name. |
-| `image.repository` | `ghcr.io/devops-thiago/opsllama` | Container image repository. |
+| `image.repository` | `ghcr.io/opsllama/opsllama` | Container image repository. |
 | `image.pullPolicy` | `IfNotPresent` | Container image pull policy. |
 | `image.tag` | `""` | Image tag (defaults to the chart `appVersion`). |
 | `imagePullSecrets` | `[]` | Existing pull secrets for private registries. |

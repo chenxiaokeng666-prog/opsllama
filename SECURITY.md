@@ -18,7 +18,7 @@ security vulnerability, please report it responsibly.
 **Please do NOT report security vulnerabilities through public GitHub issues.**
 
 Instead, please use
-[GitHub's private vulnerability reporting](https://github.com/devops-thiago/opsllama/security/advisories/new)
+[GitHub's private vulnerability reporting](https://github.com/opsllama/opsllama/security/advisories/new)
 to submit your report.
 
 You should receive a response within 48 hours. If for some reason you do not,

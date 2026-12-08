@@ -29,10 +29,10 @@ import (
 	"github.com/prometheus/common/model"
 	"github.com/stretchr/testify/require"
 
-	"github.com/devops-thiago/opsllama/internal/registry"
-	"github.com/devops-thiago/opsllama/internal/testfakes"
-	"github.com/devops-thiago/opsllama/internal/tools"
-	prometheustools "github.com/devops-thiago/opsllama/internal/tools/prometheus"
+	"github.com/opsllama/opsllama/internal/registry"
+	"github.com/opsllama/opsllama/internal/testfakes"
+	"github.com/opsllama/opsllama/internal/tools"
+	prometheustools "github.com/opsllama/opsllama/internal/tools/prometheus"
 )
 
 // ─── fake server helpers ─────────────────────────────────────────────────────

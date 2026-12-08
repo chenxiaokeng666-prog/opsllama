@@ -35,13 +35,13 @@ import (
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/trace"
 
-	"github.com/devops-thiago/opsllama/internal/audit"
-	"github.com/devops-thiago/opsllama/internal/errwrap"
-	"github.com/devops-thiago/opsllama/internal/guard"
-	"github.com/devops-thiago/opsllama/internal/ollama"
-	"github.com/devops-thiago/opsllama/internal/tools"
-	"github.com/devops-thiago/opsllama/internal/tools/cloudwatch"
-	"github.com/devops-thiago/opsllama/internal/tools/preflight"
+	"github.com/opsllama/opsllama/internal/audit"
+	"github.com/opsllama/opsllama/internal/errwrap"
+	"github.com/opsllama/opsllama/internal/guard"
+	"github.com/opsllama/opsllama/internal/ollama"
+	"github.com/opsllama/opsllama/internal/tools"
+	"github.com/opsllama/opsllama/internal/tools/cloudwatch"
+	"github.com/opsllama/opsllama/internal/tools/preflight"
 )
 
 const (

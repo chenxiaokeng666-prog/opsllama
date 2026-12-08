@@ -74,7 +74,7 @@ formatters:
   settings:
     goimports:
       local-prefixes:
-        - github.com/devops-thiago/opsllama
+        - github.com/opsllama/opsllama
 
 issues:
   max-issues-per-linter: 0

@@ -35,14 +35,14 @@ import (
 	k8sfake "k8s.io/client-go/kubernetes/fake"
 	metricsfake "k8s.io/metrics/pkg/client/clientset/versioned/fake"
 
-	"github.com/devops-thiago/opsllama/internal/agent"
-	"github.com/devops-thiago/opsllama/internal/guard"
-	"github.com/devops-thiago/opsllama/internal/ollama"
-	"github.com/devops-thiago/opsllama/internal/prompt"
-	"github.com/devops-thiago/opsllama/internal/registry"
-	"github.com/devops-thiago/opsllama/internal/skills"
-	"github.com/devops-thiago/opsllama/internal/testfakes"
-	"github.com/devops-thiago/opsllama/internal/tools"
+	"github.com/opsllama/opsllama/internal/agent"
+	"github.com/opsllama/opsllama/internal/guard"
+	"github.com/opsllama/opsllama/internal/ollama"
+	"github.com/opsllama/opsllama/internal/prompt"
+	"github.com/opsllama/opsllama/internal/registry"
+	"github.com/opsllama/opsllama/internal/skills"
+	"github.com/opsllama/opsllama/internal/testfakes"
+	"github.com/opsllama/opsllama/internal/tools"
 )
 
 type recordedSkillCall struct {

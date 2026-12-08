@@ -32,7 +32,7 @@ permissions:
 
 env:
   REGISTRY: ghcr.io
-  CHART_REPO: ghcr.io/devops-thiago/charts
+  CHART_REPO: ghcr.io/opsllama/charts
   CHART_NAME: opsllama
 
 jobs:

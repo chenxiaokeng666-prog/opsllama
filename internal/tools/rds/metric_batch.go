@@ -18,8 +18,8 @@ import (
 	"context"
 	"time"
 
-	"github.com/devops-thiago/opsllama/internal/tools"
-	"github.com/devops-thiago/opsllama/internal/tools/cloudwatch"
+	"github.com/opsllama/opsllama/internal/tools"
+	"github.com/opsllama/opsllama/internal/tools/cloudwatch"
 )
 
 func init() {

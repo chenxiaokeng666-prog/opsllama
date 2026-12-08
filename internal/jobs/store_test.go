@@ -30,8 +30,8 @@ import (
 	"github.com/stretchr/testify/assert" //nolint:depguard
 	"github.com/stretchr/testify/require"
 
-	"github.com/devops-thiago/opsllama/internal/jobs"
-	"github.com/devops-thiago/opsllama/internal/tools"
+	"github.com/opsllama/opsllama/internal/jobs"
+	"github.com/opsllama/opsllama/internal/tools"
 )
 
 // fakeClock is a manually advanced tools.Clocker. TTL behaviour is a function

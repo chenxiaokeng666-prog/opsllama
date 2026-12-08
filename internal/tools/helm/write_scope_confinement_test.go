@@ -22,9 +22,9 @@ import (
 	"github.com/stretchr/testify/require"
 	helmstorage "helm.sh/helm/v3/pkg/storage"
 
-	"github.com/devops-thiago/opsllama/internal/testfakes"
-	"github.com/devops-thiago/opsllama/internal/tools"
-	helmtools "github.com/devops-thiago/opsllama/internal/tools/helm"
+	"github.com/opsllama/opsllama/internal/testfakes"
+	"github.com/opsllama/opsllama/internal/tools"
+	helmtools "github.com/opsllama/opsllama/internal/tools/helm"
 )
 
 func TestWriteScopeConfinement_HelmRollback(t *testing.T) {

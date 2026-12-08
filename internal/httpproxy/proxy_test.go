@@ -22,7 +22,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/devops-thiago/opsllama/internal/httpproxy"
+	"github.com/opsllama/opsllama/internal/httpproxy"
 )
 
 func TestValidateURL_Empty(t *testing.T) {

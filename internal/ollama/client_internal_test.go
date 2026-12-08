@@ -31,7 +31,7 @@ import (
 	"github.com/stretchr/testify/assert" //nolint:depguard
 	"github.com/stretchr/testify/require"
 
-	"github.com/devops-thiago/opsllama/internal/tools"
+	"github.com/opsllama/opsllama/internal/tools"
 )
 
 func TestChatStream_IngestErrorAfterHandlerFailure(t *testing.T) {

@@ -24,8 +24,8 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/devops-thiago/opsllama/internal/skills"
-	"github.com/devops-thiago/opsllama/internal/tools"
+	"github.com/opsllama/opsllama/internal/skills"
+	"github.com/opsllama/opsllama/internal/tools"
 )
 
 func writeSkillFile(t *testing.T, root, dirName, content string) {

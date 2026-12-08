@@ -14,7 +14,7 @@
 
 package k8s
 
-import "github.com/devops-thiago/opsllama/internal/tools"
+import "github.com/opsllama/opsllama/internal/tools"
 
 // Compile-time checks that every k8s tool implements tools.Tool.
 var (

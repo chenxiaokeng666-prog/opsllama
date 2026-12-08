@@ -24,7 +24,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/devops-thiago/opsllama/internal/audit"
+	"github.com/opsllama/opsllama/internal/audit"
 )
 
 func TestWriter_RejectsNamedPipe(t *testing.T) {

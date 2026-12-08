@@ -34,7 +34,7 @@ import (
 	"go.opentelemetry.io/otel/propagation"
 	"go.opentelemetry.io/otel/trace"
 
-	"github.com/devops-thiago/opsllama/internal/sanitize"
+	"github.com/opsllama/opsllama/internal/sanitize"
 
 	metricsclient "k8s.io/metrics/pkg/client/clientset/versioned"
 

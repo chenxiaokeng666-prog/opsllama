@@ -15,8 +15,8 @@
 package keda
 
 import (
-	"github.com/devops-thiago/opsllama/internal/tools"
-	"github.com/devops-thiago/opsllama/internal/tools/k8s/crd"
+	"github.com/opsllama/opsllama/internal/tools"
+	"github.com/opsllama/opsllama/internal/tools/k8s/crd"
 )
 
 // condition is a typed representation of a Kubernetes-style status condition.

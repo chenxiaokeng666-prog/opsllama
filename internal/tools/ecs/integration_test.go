@@ -31,10 +31,10 @@ import (
 	awsecs "github.com/aws/aws-sdk-go-v2/service/ecs"
 	"github.com/stretchr/testify/require"
 
-	"github.com/devops-thiago/opsllama/internal/clients"
-	"github.com/devops-thiago/opsllama/internal/guard"
-	"github.com/devops-thiago/opsllama/internal/tools"
-	ecstools "github.com/devops-thiago/opsllama/internal/tools/ecs"
+	"github.com/opsllama/opsllama/internal/clients"
+	"github.com/opsllama/opsllama/internal/guard"
+	"github.com/opsllama/opsllama/internal/tools"
+	ecstools "github.com/opsllama/opsllama/internal/tools/ecs"
 )
 
 // TestECS_Integration_DescribeService_DescribeTask_RealSDK drives ECS describe tools

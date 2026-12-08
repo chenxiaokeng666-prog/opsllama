@@ -20,9 +20,9 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/devops-thiago/opsllama/internal/clients"
-	"github.com/devops-thiago/opsllama/internal/tools"
-	helmtools "github.com/devops-thiago/opsllama/internal/tools/helm"
+	"github.com/opsllama/opsllama/internal/clients"
+	"github.com/opsllama/opsllama/internal/tools"
+	helmtools "github.com/opsllama/opsllama/internal/tools/helm"
 )
 
 // makeHelmUnknownClusterDeps builds Deps with AllClusters containing "prod" but not "staging",

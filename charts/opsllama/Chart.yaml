@@ -12,9 +12,9 @@ type: application
 # a no-op and the chart silently stops tracking the release version.
 version: 0.1.0 # x-release-please-version
 appVersion: "0.1.0" # x-release-please-version
-home: https://github.com/devops-thiago/opsllama
+home: https://github.com/opsllama/opsllama
 sources:
-  - https://github.com/devops-thiago/opsllama
+  - https://github.com/opsllama/opsllama
 keywords:
   - sre
   - kubernetes

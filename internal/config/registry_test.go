@@ -19,7 +19,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/devops-thiago/opsllama/internal/config"
+	"github.com/opsllama/opsllama/internal/config"
 )
 
 func TestFields_NoDuplicatesAndPopulated(t *testing.T) {

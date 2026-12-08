@@ -22,9 +22,9 @@ builds:
       - -trimpath
     ldflags:
       - -s -w
-      - -X github.com/devops-thiago/opsllama/internal/build.Version={{ .Version }}
-      - -X github.com/devops-thiago/opsllama/internal/build.Commit={{ .Commit }}
-      - -X github.com/devops-thiago/opsllama/internal/build.Date={{ .Date }}
+      - -X github.com/opsllama/opsllama/internal/build.Version={{ .Version }}
+      - -X github.com/opsllama/opsllama/internal/build.Commit={{ .Commit }}
+      - -X github.com/opsllama/opsllama/internal/build.Date={{ .Date }}
     goos:
       - linux
       - darwin
@@ -71,7 +71,7 @@ nfpms:
     ids:
       - opsllama
     vendor: Thiago Gonzaga
-    homepage: https://github.com/devops-thiago/opsllama
+    homepage: https://github.com/opsllama/opsllama
     maintainer: Thiago Gonzaga <devops-thiago@users.noreply.github.com>
     description: |-
       EKS/Kubernetes SRE diagnostic agent powered by Ollama.
@@ -99,7 +99,7 @@ homebrew_casks:
       name: homebrew-tap
       branch: main
       token: "{{ .Env.HOMEBREW_TAP_TOKEN }}"
-    homepage: https://github.com/devops-thiago/opsllama
+    homepage: https://github.com/opsllama/opsllama
     description: EKS/Kubernetes SRE diagnostic agent powered by Ollama
     commit_author:
       name: goreleaser-bot
@@ -107,7 +107,7 @@ homebrew_casks:
 
 release:
   github:
-    owner: devops-thiago
+    owner: opsllama
     name: opsllama
   # The release is created by release-please / the tag push; GoReleaser only
   # uploads the built artifacts to it.

@@ -18,7 +18,7 @@ import (
 	"strings"
 	"testing"
 
-	k8stools "github.com/devops-thiago/opsllama/internal/tools/k8s"
+	k8stools "github.com/opsllama/opsllama/internal/tools/k8s"
 )
 
 // metricsUnavailableMsg is the substring k8s_top_nodes reports when the

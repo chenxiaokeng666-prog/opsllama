@@ -30,8 +30,8 @@ import (
 
 	mcpsdk "github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/devops-thiago/opsllama/internal/build"
-	"github.com/devops-thiago/opsllama/internal/httpproxy"
+	"github.com/opsllama/opsllama/internal/build"
+	"github.com/opsllama/opsllama/internal/httpproxy"
 )
 
 const connectTimeout = 15 * time.Second

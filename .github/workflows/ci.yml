@@ -145,7 +145,7 @@ jobs:
       # `go install ...@version`.
       #
       # The action is rejected outright: repository policy permits only actions
-      # owned by devops-thiago, created by GitHub, or verified in the GitHub
+      # owned by opsllama, created by GitHub, or verified in the GitHub
       # Marketplace, and golangci publishes the canonical action for its own
       # tool without being a verified creator, so GitHub refuses the run before
       # it starts (startup_failure, no logs, no jobs).
@@ -206,7 +206,7 @@ jobs:
         uses: codecov/codecov-action@fb8b3582c8e4def4969c97caa2f19720cb33a72f # v7.0.0
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
-          slug: devops-thiago/opsllama
+          slug: opsllama/opsllama
           files: coverage.txt
 
 

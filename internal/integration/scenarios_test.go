@@ -20,7 +20,7 @@ import (
 	"testing"
 	"time"
 
-	k8stools "github.com/devops-thiago/opsllama/internal/tools/k8s"
+	k8stools "github.com/opsllama/opsllama/internal/tools/k8s"
 )
 
 // podSummary mirrors the JSON shape returned by k8s_list_unhealthy_pods so the

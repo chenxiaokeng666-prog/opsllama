@@ -7,9 +7,9 @@ participating, you agree to uphold it.
 
 ## Where to start
 
-- Issues labeled [`good first issue`](https://github.com/devops-thiago/opsllama/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22) are small, well-scoped tasks ideal for first-time contributors.
-- Issues labeled [`help wanted`](https://github.com/devops-thiago/opsllama/issues?q=is%3Aissue+is%3Aopen+label%3A%22help+wanted%22) are larger pieces ready to pick up.
-- Report bugs and suggest features using the [issue templates](https://github.com/devops-thiago/opsllama/issues/new/choose). For larger architectural changes, please open an issue first to align on the approach before writing code.
+- Issues labeled [`good first issue`](https://github.com/opsllama/opsllama/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22) are small, well-scoped tasks ideal for first-time contributors.
+- Issues labeled [`help wanted`](https://github.com/opsllama/opsllama/issues?q=is%3Aissue+is%3Aopen+label%3A%22help+wanted%22) are larger pieces ready to pick up.
+- Report bugs and suggest features using the [issue templates](https://github.com/opsllama/opsllama/issues/new/choose). For larger architectural changes, please open an issue first to align on the approach before writing code.
 
 ## Development setup
 

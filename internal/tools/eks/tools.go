@@ -21,8 +21,8 @@ import (
 
 	eksTypes "github.com/aws/aws-sdk-go-v2/service/eks/types"
 
-	"github.com/devops-thiago/opsllama/internal/guard"
-	"github.com/devops-thiago/opsllama/internal/tools"
+	"github.com/opsllama/opsllama/internal/guard"
+	"github.com/opsllama/opsllama/internal/tools"
 )
 
 // ListClustersTool implements tools.Tool for eks_list_clusters.

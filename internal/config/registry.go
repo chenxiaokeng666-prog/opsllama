@@ -17,7 +17,7 @@ package config
 import (
 	"time"
 
-	"github.com/devops-thiago/opsllama/internal/guard"
+	"github.com/opsllama/opsllama/internal/guard"
 )
 
 // Kind is the value type of a configuration field. It drives how defaults are

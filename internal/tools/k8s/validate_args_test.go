@@ -8,7 +8,7 @@ import (
 	"github.com/stretchr/testify/require"
 	k8sfake "k8s.io/client-go/kubernetes/fake"
 
-	"github.com/devops-thiago/opsllama/internal/tools"
+	"github.com/opsllama/opsllama/internal/tools"
 )
 
 func TestUnmarshalArgs_InvalidJSON(t *testing.T) {

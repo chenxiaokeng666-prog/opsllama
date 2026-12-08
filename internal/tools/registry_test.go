@@ -19,8 +19,8 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/devops-thiago/opsllama/internal/registry"
-	"github.com/devops-thiago/opsllama/internal/tools"
+	"github.com/opsllama/opsllama/internal/registry"
+	"github.com/opsllama/opsllama/internal/tools"
 )
 
 // buildStandardRegistry provides a baseline tool set for testing. It respects

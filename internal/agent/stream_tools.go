@@ -20,8 +20,8 @@ import (
 
 	ollamaapi "github.com/ollama/ollama/api"
 
-	"github.com/devops-thiago/opsllama/internal/ollama"
-	"github.com/devops-thiago/opsllama/internal/tools"
+	"github.com/opsllama/opsllama/internal/ollama"
+	"github.com/opsllama/opsllama/internal/tools"
 )
 
 type incrementalToolOutcome struct {

@@ -21,7 +21,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/devops-thiago/opsllama/internal/errwrap"
+	"github.com/opsllama/opsllama/internal/errwrap"
 )
 
 func TestWithSentinel_PreservesMessage(t *testing.T) {

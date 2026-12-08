@@ -30,10 +30,10 @@ import (
 	ec2types "github.com/aws/aws-sdk-go-v2/service/ec2/types"
 	"github.com/stretchr/testify/require"
 
-	"github.com/devops-thiago/opsllama/internal/clients"
-	"github.com/devops-thiago/opsllama/internal/guard"
-	"github.com/devops-thiago/opsllama/internal/tools"
-	ec2tools "github.com/devops-thiago/opsllama/internal/tools/ec2"
+	"github.com/opsllama/opsllama/internal/clients"
+	"github.com/opsllama/opsllama/internal/guard"
+	"github.com/opsllama/opsllama/internal/tools"
+	ec2tools "github.com/opsllama/opsllama/internal/tools/ec2"
 )
 
 const testInstanceID = "i-0123456789abcdef0"

@@ -20,9 +20,9 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/devops-thiago/opsllama/internal/clients"
-	toolspkg "github.com/devops-thiago/opsllama/internal/tools"
-	"github.com/devops-thiago/opsllama/internal/tools/gitops"
+	"github.com/opsllama/opsllama/internal/clients"
+	toolspkg "github.com/opsllama/opsllama/internal/tools"
+	"github.com/opsllama/opsllama/internal/tools/gitops"
 )
 
 // makeUnknownClusterDeps builds a Deps with AllClusters={"prod"} but not "staging",

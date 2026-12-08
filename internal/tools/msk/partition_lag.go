@@ -20,8 +20,8 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/devops-thiago/opsllama/internal/tools"
-	cwtools "github.com/devops-thiago/opsllama/internal/tools/cloudwatch"
+	"github.com/opsllama/opsllama/internal/tools"
+	cwtools "github.com/opsllama/opsllama/internal/tools/cloudwatch"
 )
 
 // PartitionLagArgs holds the arguments for msk_get_partition_lag_metric.

@@ -14,7 +14,7 @@
 
 package k8s
 
-import "github.com/devops-thiago/opsllama/internal/tools"
+import "github.com/opsllama/opsllama/internal/tools"
 
 // Common envelope strings shared across tools in this package.
 // Centralised here so duplicate string literals don't drift.

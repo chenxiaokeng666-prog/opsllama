@@ -25,7 +25,7 @@ import (
 	mcpsdk "github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/stretchr/testify/require"
 
-	mcpclient "github.com/devops-thiago/opsllama/internal/clients/mcp"
+	mcpclient "github.com/opsllama/opsllama/internal/clients/mcp"
 )
 
 type echoIn struct {

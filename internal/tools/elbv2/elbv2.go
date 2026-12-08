@@ -21,10 +21,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/devops-thiago/opsllama/internal/clients"
-	"github.com/devops-thiago/opsllama/internal/guard"
-	"github.com/devops-thiago/opsllama/internal/tools"
-	cloudwatchtools "github.com/devops-thiago/opsllama/internal/tools/cloudwatch"
+	"github.com/opsllama/opsllama/internal/clients"
+	"github.com/opsllama/opsllama/internal/guard"
+	"github.com/opsllama/opsllama/internal/tools"
+	cloudwatchtools "github.com/opsllama/opsllama/internal/tools/cloudwatch"
 )
 
 // requireELBv2 returns the configured ELBv2 client or an error envelope if not configured.

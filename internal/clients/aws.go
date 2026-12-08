@@ -39,7 +39,7 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/sqs"
 	"go.opentelemetry.io/contrib/instrumentation/github.com/aws/aws-sdk-go-v2/otelaws" //nolint:staticcheck // SA1019: otelaws was deprecated in v0.72.0; retain until AWS SDK telemetry replacement is adopted
 
-	"github.com/devops-thiago/opsllama/internal/httpproxy"
+	"github.com/opsllama/opsllama/internal/httpproxy"
 )
 
 // EKSAPI is the subset of the EKS client used by AWSClients. Declaring it as an

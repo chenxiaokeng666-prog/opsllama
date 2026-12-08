@@ -15,7 +15,7 @@
 package gitops
 
 import (
-	"github.com/devops-thiago/opsllama/internal/tools/k8s/crd"
+	"github.com/opsllama/opsllama/internal/tools/k8s/crd"
 )
 
 // readyFields scans the status conditions block for a "Ready" entry and returns its
