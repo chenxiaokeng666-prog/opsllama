@@ -1,0 +1,33 @@
+<!-- Generated from the opsllama.ai docs content. Edit the website data and regenerate. -->
+
+# Security model
+
+Why the model cannot run commands, where your data goes, what gets redacted, and how releases are signed.
+
+## No shell, only typed tools
+
+Every tool is a typed Go client with a JSON schema for its arguments. Process execution (`os/exec`, `syscall`) is banned in tool and agent code by static analysis in CI, so there is no path from model output to a shell, and kubeconfig exec plugins are rejected too.
+
+## Where data goes
+
+opsllama talks only to Ollama; it has no client for hosted LLM APIs, and CI fails if one is added to the dependencies. By default Ollama is `http://localhost:11434`. If you point `--ollama-host` or `OLLAMA_HOST` elsewhere, cluster metadata and redacted logs travel over the network to that host, and opsllama warns at startup. Use only hosts you control, over TLS or a private network.
+
+The CLI sends no analytics. Telemetry goes only to an OTLP endpoint you configure.
+
+## Secret redaction
+
+Tool output is scrubbed before it reaches the model or the logs: JWTs, AWS keys, GitHub, GitLab and Slack tokens, and password fields in pod logs, labels, kubeconfig errors and MCP responses.
+
+## Least privilege by default
+
+Write tools are not registered unless enabled, and they fail closed without a write scope. AWS services, GitOps and autoscaling tools are each behind their own flag. MCP tools that are not marked read-only are filtered out.
+
+## Release integrity
+
+Container images are distroless, run as non-root (uid 65532) and are signed with Cosign. Each release has SPDX SBOMs and SLSA build provenance you can verify, and the Helm chart is published as a signed OCI artifact.
+
+```bash
+cosign verify ghcr.io/opsllama/opsllama:vX.Y.Z \
+  --certificate-identity-regexp 'https://github.com/opsllama/opsllama/.*' \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com
+```

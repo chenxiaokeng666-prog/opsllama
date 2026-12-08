@@ -1,16 +1,22 @@
+<p align="center">
+  <img src="docs/assets/logo.png" alt="opsllama" width="200">
+</p>
+
 # opsllama
 
 [![CI](https://github.com/devops-thiago/opsllama/actions/workflows/ci.yml/badge.svg)](https://github.com/devops-thiago/opsllama/actions/workflows/ci.yml)
 [![Go Report Card](https://goreportcard.com/badge/github.com/devops-thiago/opsllama)](https://goreportcard.com/report/github.com/devops-thiago/opsllama)
 [![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](https://opensource.org/licenses/Apache-2.0)
 
-**opsllama** is a Kubernetes and AWS incident-triage CLI agent built for local Ollama models. It inspects cluster resources, events, metrics, and logs through typed API clients and produces a structured diagnostic report. Shell commands (`os/exec`, `syscall`) are banned in agent and tool packages, and recovery actions such as rollout restarts or Helm rollbacks stay disabled unless explicitly enabled and scoped to target namespaces.
+**opsllama** is an incident-triage CLI agent for Kubernetes and cloud infrastructure, built for local Ollama models. It inspects cluster resources, events, metrics, and logs through typed API clients and produces a structured diagnostic report. Shell commands (`os/exec`, `syscall`) are banned in agent and tool packages, and recovery actions such as rollout restarts or Helm rollbacks stay disabled unless explicitly enabled and scoped to target namespaces.
 
 What each run does:
 1. Checks cluster nodes, workloads, events, metrics, and logs across Kubernetes and optional AWS integrations.
 2. Uses your local Ollama model to inspect failures and gather tool-backed evidence.
 3. Executes gated recovery actions (rollout restart, rollout undo, or Helm rollback) only when explicitly enabled.
 4. Writes JSONL audit events recording tool calls, target resources, and outcomes.
+
+Full documentation is in [`docs/`](docs/README.md) and at [opsllama.ai/docs](https://opsllama.ai/docs/), including the [tools reference](docs/tools.md), [permissions](docs/permissions.md) and [CLI parameters](docs/parameters.md).
 
 ---
 
