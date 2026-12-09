@@ -83,7 +83,7 @@ type HypothesisItem struct {
 	ConfirmBy string `json:"confirm_by"`
 }
 
-var speculativeEvidenceRe = regexp.MustCompile(`(?i)\b(likely|probably|presumably|possibly|suspected|hypothesis|(?:might|may|could)\s+be|appears\s+to\s+be)\b`)
+var speculativeEvidenceRe = regexp.MustCompile(`(?i)\b(likely|probably|presumably|possibly|suspect(?:ed)?|maybe|perhaps|hypothesis|(?:might|may|could)\s+(?:be|have)|appears?\s+to\s+be|seems?\s+(?:to|like)|looks?\s+like|i\s+think)\b`)
 
 // finalReportSchema is the JSON Schema used to validate the final_report payload.
 const finalReportSchema = `{

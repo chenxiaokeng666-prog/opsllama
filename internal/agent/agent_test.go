@@ -132,6 +132,11 @@ func TestValidateFinalReport_RejectsSpeculativeEvidence(t *testing.T) {
 		"Traffic error may be caused by missing Helm value",
 		"503 errors could be upstream timeout",
 		"Queue spike appears to be throttled",
+		"metrics-svc has 0 endpoints, maybe a broken selector",
+		"0 ready endpoints, I suspect a disabled optional component",
+		"Probe failing, seems like an image tag mismatch",
+		"Pod pending, might have hit a quota limit",
+		"Workload degraded, perhaps a bad config",
 	}
 	for _, finding := range cases {
 		raw, _ := json.Marshal(FinalReport{
