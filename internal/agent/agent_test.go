@@ -152,6 +152,22 @@ func TestValidateFinalReport_RejectsSpeculativeEvidence(t *testing.T) {
 	}
 }
 
+func TestValidateFinalReport_AllowsQuotedSpeculativeWordsInLogs(t *testing.T) {
+	raw, _ := json.Marshal(FinalReport{
+		Status:     StatusFindingsOnly,
+		Summary:    "pod logged configuration warning",
+		NextAction: "inspect app config",
+		Confidence: "high",
+		Evidence: []EvidenceItem{
+			{Tool: " k8s_get_pod_logs ", Finding: `app logs show: "WARN: configuration may be stale"`},
+			{Tool: "k8s_get_pod_events", Finding: "event message: `upstream connection might have been reset`"},
+		},
+	})
+	got, err := validateFinalReport(raw)
+	require.NoError(t, err)
+	require.Equal(t, "k8s_get_pod_logs", got.Evidence[0].Tool)
+}
+
 func TestValidateFinalReport_RejectsInvalidEvidenceOrHypotheses(t *testing.T) {
 	t.Run("non_diagnostic_tool_read_skill", func(t *testing.T) {
 		raw, _ := json.Marshal(FinalReport{

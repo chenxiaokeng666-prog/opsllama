@@ -83,7 +83,10 @@ type HypothesisItem struct {
 	ConfirmBy string `json:"confirm_by"`
 }
 
-var speculativeEvidenceRe = regexp.MustCompile(`(?i)\b(likely|probably|presumably|possibly|suspect(?:ed)?|maybe|perhaps|hypothesis|(?:might|may|could)\s+(?:be|have)|appears?\s+to\s+be|seems?\s+(?:to|like)|looks?\s+like|i\s+think)\b`)
+var (
+	speculativeEvidenceRe = regexp.MustCompile(`(?i)\b(likely|probably|presumably|possibly|suspect(?:ed)?|maybe|perhaps|hypothesis|(?:might|may|could)\s+(?:be|have)|appears?\s+to\s+be|seems?\s+(?:to|like)|looks?\s+like|i\s+think)\b`)
+	quotedEvidenceRe      = regexp.MustCompile("`[^`]*`|\"[^\"]*\"")
+)
 
 // finalReportSchema is the JSON Schema used to validate the final_report payload.
 const finalReportSchema = `{
@@ -192,11 +195,13 @@ func validateFinalReport(raw json.RawMessage) (FinalReport, error) {
 		if toolName == "" || finding == "" {
 			return FinalReport{}, fmt.Errorf("final_report validation: evidence[%d] tool and finding must be non-empty", i)
 		}
+		r.Evidence[i].Tool = toolName
 		if toolName == finalReportTool || toolName == "read_skill" {
 			return FinalReport{}, fmt.Errorf("final_report validation: evidence[%d] tool %q is not a diagnostic observation tool; cite the tool that observed cluster state", i, toolName)
 		}
-		if match := speculativeEvidenceRe.FindString(finding); match != "" {
-			return FinalReport{}, fmt.Errorf("final_report validation: evidence[%d].finding uses speculative phrasing (%q); state only direct tool observations in evidence and move unconfirmed causes to hypotheses with confirm_by", i, match)
+		unquotedFinding := quotedEvidenceRe.ReplaceAllString(finding, " ")
+		if match := speculativeEvidenceRe.FindString(unquotedFinding); match != "" {
+			return FinalReport{}, fmt.Errorf("final_report validation: evidence[%d].finding uses speculative phrasing (%q); state only direct tool observations in evidence (wrap verbatim log quotes in double quotes or backticks) and move unconfirmed causes to hypotheses with confirm_by", i, match)
 		}
 	}
 

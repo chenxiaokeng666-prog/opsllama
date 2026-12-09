@@ -581,7 +581,8 @@ func (s *runState) handleFinalReport(
 
 func (s *runState) validateReportGrounding(r FinalReport) error {
 	for i, e := range r.Evidence {
-		if !s.executedTools[e.Tool] {
+		toolName := strings.TrimSpace(e.Tool)
+		if !s.executedTools[toolName] {
 			executed := make([]string, 0, len(s.executedTools))
 			for name := range s.executedTools {
 				executed = append(executed, name)
@@ -591,14 +592,14 @@ func (s *runState) validateReportGrounding(r FinalReport) error {
 			if len(executed) > 0 {
 				executedList = strings.Join(executed, ", ")
 			}
-			return fmt.Errorf("final_report validation: evidence[%d].tool %q was not executed in this session (executed: %s); cite only tools you called or move unconfirmed claims to hypotheses with confirm_by", i, e.Tool, executedList)
+			return fmt.Errorf("final_report validation: evidence[%d].tool %q was not executed in this session (executed: %s); cite only tools you called or move unconfirmed claims to hypotheses with confirm_by", i, toolName, executedList)
 		}
 	}
 
 	if r.Status == StatusFindingsOnly || r.Status == StatusResolved {
 		hasUsableObservation := false
 		for _, e := range r.Evidence {
-			if s.succeededTools[e.Tool] {
+			if s.succeededTools[strings.TrimSpace(e.Tool)] {
 				hasUsableObservation = true
 				break
 			}

@@ -158,3 +158,27 @@ func TestLoop_RejectsSpeculativeEvidence_MovesToHypotheses(t *testing.T) {
 	require.Equal(t, agent.StatusFindingsOnly, report.Status)
 	require.Len(t, report.Hypotheses, 1)
 }
+
+func TestLoop_AcceptsWhitespacePaddedExecutedToolName(t *testing.T) {
+	reg := tools.NewRegistry()
+	reg.Register(newEchoTool("k8s_get_pod"))
+	reg.Register(agent.FinalReportTool{})
+
+	turns := []testfakes.OllamaTurn{
+		{ToolCalls: []testfakes.OllamaToolCall{
+			{Name: "k8s_get_pod", Arguments: map[string]any{"name": "api-0"}},
+		}},
+		{ToolCalls: []testfakes.OllamaToolCall{{Name: "final_report", Arguments: map[string]any{
+			"status":      "findings_only",
+			"summary":     "api-0 crashed",
+			"evidence":    []any{map[string]any{"tool": " k8s_get_pod ", "finding": "exit code 137"}},
+			"next_action": "check memory limit",
+			"confidence":  "high",
+		}}}},
+	}
+
+	report, err := runLoop(t, turns, reg, buildDeps(), minBudget())
+	require.NoError(t, err)
+	require.Equal(t, agent.StatusFindingsOnly, report.Status)
+	require.Equal(t, "k8s_get_pod", report.Evidence[0].Tool)
+}
