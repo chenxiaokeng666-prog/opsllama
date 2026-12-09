@@ -137,6 +137,10 @@ func TestValidateFinalReport_RejectsSpeculativeEvidence(t *testing.T) {
 		"Probe failing, seems like an image tag mismatch",
 		"Pod pending, might have hit a quota limit",
 		"Workload degraded, perhaps a bad config",
+		"the selector appears to exclude the metrics pods",
+		"the selector seems broken after the rollout",
+		"pod logs suggest an OOM kill",
+		"I believe the image tag is wrong",
 	}
 	for _, finding := range cases {
 		raw, _ := json.Marshal(FinalReport{
@@ -186,6 +190,10 @@ func TestValidateFinalReport_RejectsUnhedgedCausalEvidence(t *testing.T) {
 		"the pod restarts stem from OOMKills in the container",
 		"the 503s are triggered by the failed readiness probe",
 		"the errors are attributable to the stale image tag",
+		"the selector mismatch causes the 503s",
+		"the rollout led to zero endpoints",
+		"the quota exhaustion results in pending pods",
+		"the failure is attributed to the stale image tag",
 		"logs show: \"Back-off restarting failed container (truncated) — the root cause is the memory limit exceeded",
 		"logs show: \"WARN: config (truncated) — likely from missing secret",
 		"root cause is container memory limit 512Mi",

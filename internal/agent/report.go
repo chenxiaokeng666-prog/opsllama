@@ -84,8 +84,8 @@ type HypothesisItem struct {
 }
 
 var (
-	speculativeEvidenceRe  = regexp.MustCompile(`(?i)\b(likely|probably|presumably|possibly|suspect(?:ed)?|maybe|perhaps|hypothesis|(?:might|may|could)\s+(?:be|have)|appears?\s+to\s+be|seems?\s+(?:to|like)|looks?\s+like|i\s+think)\b`)
-	causalEvidenceRe       = regexp.MustCompile(`(?i)\b(caused|due\s+to|because|the\s+result\s+of|results?\s+from|resulting\s+from|resulted\s+in|root\s+cause|traffic\s+blackhole|owing\s+to|leads?\s+to|leading\s+to|stems?\s+from|triggered\s+by|the\s+cause\s+of|attributable\s+to|explained\s+by|a\s+consequence\s+of)\b`)
+	speculativeEvidenceRe  = regexp.MustCompile(`(?i)\b(likely|probably|presumably|possibly|suspect(?:ed)?|maybe|perhaps|hypothesis|(?:might|may|could)\s+(?:be|have)|appears?\s+to|seems?|looks?\s+like|i\s+(?:think|believe)|suggests?)\b`)
+	causalEvidenceRe       = regexp.MustCompile(`(?i)\b(caus(?:es|ed|ing|e)|due\s+to|because|the\s+result\s+of|results?\s+(?:from|in)|resulting\s+(?:from|in)|resulted\s+in|root\s+cause|traffic\s+blackhole|owing\s+to|leads?\s+to|leading\s+to|led\s+to|stems?\s+from|triggered\s+by|the\s+cause\s+of|attributable\s+to|attributed\s+to|explained\s+by|a\s+consequence\s+of)\b`)
 	trafficBlackholeRe     = regexp.MustCompile(`(?i)\btraffic\s+blackhole\b`)
 	quotedEvidenceRe       = regexp.MustCompile("`[^`]*`|\"[^\"]*\"")
 	truncatedQuotedSpanRe  = regexp.MustCompile("(?i)(?:`[^`]*|\\\"[^\\\"]*)\\((?:output\\s+)?truncated\\)")
