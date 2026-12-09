@@ -221,6 +221,8 @@ func TestValidateFinalReport_RejectsUnhedgedCausalEvidence(t *testing.T) {
 		"the readiness probe results in repeated container restarts",
 		"the check results in a restart",
 		"the query results from a stale cache",
+		"timeout results from a stalled downstream pod and events show backoff",
+		"the restarts result in 503s and the logs contain timeouts",
 		"metrics-svc is a traffic black hole",
 		"traffic is being blackholed by metrics-svc",
 		"traffic black-holed at metrics-svc",
