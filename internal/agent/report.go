@@ -85,6 +85,8 @@ type HypothesisItem struct {
 
 var (
 	speculativeEvidenceRe = regexp.MustCompile(`(?i)\b(likely|probably|presumably|possibly|suspect(?:ed)?|maybe|perhaps|hypothesis|(?:might|may|could)\s+(?:be|have)|appears?\s+to\s+be|seems?\s+(?:to|like)|looks?\s+like|i\s+think)\b`)
+	causalEvidenceRe      = regexp.MustCompile(`(?i)\b(caused\s+by|due\s+to|because\s+of|because|the\s+result\s+of|results?\s+from|root\s+cause|traffic\s+blackhole)\b`)
+	trafficBlackholeRe    = regexp.MustCompile(`(?i)\btraffic\s+blackhole\b`)
 	quotedEvidenceRe      = regexp.MustCompile("`[^`]*`|\"[^\"]*\"")
 )
 
@@ -202,6 +204,9 @@ func validateFinalReport(raw json.RawMessage) (FinalReport, error) {
 		unquotedFinding := quotedEvidenceRe.ReplaceAllString(finding, " ")
 		if match := speculativeEvidenceRe.FindString(unquotedFinding); match != "" {
 			return FinalReport{}, fmt.Errorf("final_report validation: evidence[%d].finding uses speculative phrasing (%q); state only direct tool observations in evidence (wrap verbatim log quotes in double quotes or backticks) and move unconfirmed causes to hypotheses with confirm_by", i, match)
+		}
+		if match := causalEvidenceRe.FindString(unquotedFinding); match != "" {
+			return FinalReport{}, fmt.Errorf("final_report validation: evidence[%d].finding asserts a cause (%q); keep evidence strictly observational (wrap verbatim log/event quotes in double quotes or backticks), place unconfirmed causes in hypotheses with confirm_by, and synthesize confirmed causes in summary", i, match)
 		}
 	}
 

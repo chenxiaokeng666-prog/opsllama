@@ -161,11 +161,50 @@ func TestValidateFinalReport_AllowsQuotedSpeculativeWordsInLogs(t *testing.T) {
 		Evidence: []EvidenceItem{
 			{Tool: " k8s_get_pod_logs ", Finding: `app logs show: "WARN: configuration may be stale"`},
 			{Tool: "k8s_get_pod_events", Finding: "event message: `upstream connection might have been reset`"},
+			{Tool: "k8s_get_pod_events", Finding: `event message: "Back-off restarting failed container due to OOM"`},
 		},
 	})
 	got, err := validateFinalReport(raw)
 	require.NoError(t, err)
 	require.Equal(t, "k8s_get_pod_logs", got.Evidence[0].Tool)
+}
+
+func TestValidateFinalReport_RejectsUnhedgedCausalEvidence(t *testing.T) {
+	cases := []string{
+		"metrics-svc has 0 endpoints; traffic blackhole caused by a broken selector",
+		"probe failure due to a cluster version mismatch",
+		"metrics-svc has 0 endpoints because of a broken selector",
+		"pod failed because the selector is wrong",
+		"service error is the result of a missing pod",
+		"timeout results from a stalled downstream pod",
+		"root cause is container memory limit 512Mi",
+	}
+	for _, finding := range cases {
+		raw, _ := json.Marshal(FinalReport{
+			Status:     StatusFindingsOnly,
+			Summary:    "service unhealthy",
+			NextAction: "inspect",
+			Confidence: "medium",
+			Evidence:   []EvidenceItem{{Tool: "k8s_check_endpoints", Finding: finding}},
+		})
+		_, err := validateFinalReport(raw)
+		require.Error(t, err, "finding %q must be rejected as an unquoted causal assertion", finding)
+		require.Contains(t, err.Error(), "hypotheses")
+	}
+
+	t.Run("allows_confirmed_cause_in_summary_when_evidence_is_observational", func(t *testing.T) {
+		raw, _ := json.Marshal(FinalReport{
+			Status:     StatusResolved,
+			Summary:    "Resolved 503 outage caused by broken selector on api-svc after rollout undo",
+			NextAction: "monitor endpoints",
+			Confidence: "high",
+			Evidence: []EvidenceItem{
+				{Tool: "k8s_check_endpoints", Finding: "api-svc had 0 ready endpoints before rollback and 3 ready endpoints after rollback"},
+			},
+		})
+		_, err := validateFinalReport(raw)
+		require.NoError(t, err)
+	})
 }
 
 func TestValidateFinalReport_RejectsInvalidEvidenceOrHypotheses(t *testing.T) {

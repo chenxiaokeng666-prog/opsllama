@@ -609,6 +609,13 @@ func (s *runState) validateReportGrounding(r FinalReport) error {
 		}
 	}
 
+	if trafficBlackholeRe.MatchString(r.Summary) &&
+		!s.succeededTools["k8s_get_workload_status"] &&
+		!s.succeededTools["helm_get_release"] &&
+		!s.succeededTools["helm_list_releases"] {
+		return errors.New(`final_report validation: summary calls a Service a "traffic blackhole" without inspecting owning workloads (k8s_get_workload_status) or Helm releases (helm_list_releases/helm_get_release); report zero endpoints as an observation in evidence and move the suspected fault to hypotheses with confirm_by`)
+	}
+
 	return nil
 }
 

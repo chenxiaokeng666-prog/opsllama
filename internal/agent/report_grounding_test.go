@@ -182,3 +182,107 @@ func TestLoop_AcceptsWhitespacePaddedExecutedToolName(t *testing.T) {
 	require.Equal(t, agent.StatusFindingsOnly, report.Status)
 	require.Equal(t, "k8s_get_pod", report.Evidence[0].Tool)
 }
+
+func TestLoop_RejectsUnhedgedCausalEvidence_ThenAcceptsRetry(t *testing.T) {
+	reg := tools.NewRegistry()
+	reg.Register(newEchoTool("k8s_check_endpoints"))
+	reg.Register(agent.FinalReportTool{})
+
+	turns := []testfakes.OllamaTurn{
+		{ToolCalls: []testfakes.OllamaToolCall{
+			{Name: "k8s_check_endpoints", Arguments: map[string]any{"namespace": "prod"}},
+		}},
+		// Unhedged causal assertion in evidence must be rejected even though k8s_check_endpoints succeeded.
+		{ToolCalls: []testfakes.OllamaToolCall{{Name: "final_report", Arguments: map[string]any{
+			"status":      "findings_only",
+			"summary":     "metrics-svc has 0 endpoints",
+			"evidence":    []any{map[string]any{"tool": "k8s_check_endpoints", "finding": "metrics-svc has 0 endpoints; traffic blackhole caused by a broken selector"}},
+			"next_action": "check deployment",
+			"confidence":  "medium",
+		}}}},
+		// Retry keeps evidence purely observational and moves the candidate cause into hypotheses.
+		{ToolCalls: []testfakes.OllamaToolCall{{Name: "final_report", Arguments: map[string]any{
+			"status":   "findings_only",
+			"summary":  "metrics-svc has 0 ready endpoints",
+			"evidence": []any{map[string]any{"tool": "k8s_check_endpoints", "finding": "metrics-svc has 0 ready endpoints"}},
+			"hypotheses": []any{map[string]any{
+				"claim":      "Service selector does not match running pods or component is disabled",
+				"confirm_by": "Call k8s_get_workload_status and helm_get_release",
+			}},
+			"next_action": "Verify owning workload or chart values",
+			"confidence":  "medium",
+		}}}},
+	}
+
+	report, err := runLoop(t, turns, reg, buildDeps(), minBudget())
+	require.NoError(t, err)
+	require.Equal(t, agent.StatusFindingsOnly, report.Status)
+	require.Len(t, report.Evidence, 1)
+	require.Len(t, report.Hypotheses, 1)
+}
+
+func TestLoop_RejectsTrafficBlackholeSummaryWithoutWorkloadOrHelmCheck(t *testing.T) {
+	t.Run("rejected_without_workload_or_helm_check", func(t *testing.T) {
+		reg := tools.NewRegistry()
+		reg.Register(newEchoTool("k8s_check_endpoints"))
+		reg.Register(agent.FinalReportTool{})
+
+		turns := []testfakes.OllamaTurn{
+			{ToolCalls: []testfakes.OllamaToolCall{
+				{Name: "k8s_check_endpoints", Arguments: map[string]any{"namespace": "prod"}},
+			}},
+			{ToolCalls: []testfakes.OllamaToolCall{{Name: "final_report", Arguments: map[string]any{
+				"status":      "findings_only",
+				"summary":     "metrics-svc is a traffic blackhole with 0 endpoints",
+				"evidence":    []any{map[string]any{"tool": "k8s_check_endpoints", "finding": "metrics-svc has 0 ready endpoints"}},
+				"next_action": "check deployment",
+				"confidence":  "medium",
+			}}}},
+			{ToolCalls: []testfakes.OllamaToolCall{{Name: "final_report", Arguments: map[string]any{
+				"status":   "findings_only",
+				"summary":  "metrics-svc reports 0 ready endpoints; backing workload not inspected",
+				"evidence": []any{map[string]any{"tool": "k8s_check_endpoints", "finding": "metrics-svc has 0 ready endpoints"}},
+				"hypotheses": []any{map[string]any{
+					"claim":      "Optional component disabled or selector mismatch creating a traffic blackhole",
+					"confirm_by": "Inspect owning workload via k8s_get_workload_status or helm_get_release",
+				}},
+				"next_action": "Check owning workload",
+				"confidence":  "medium",
+			}}}},
+		}
+
+		report, err := runLoop(t, turns, reg, buildDeps(), minBudget())
+		require.NoError(t, err)
+		require.Equal(t, agent.StatusFindingsOnly, report.Status)
+		require.Len(t, report.Hypotheses, 1)
+	})
+
+	t.Run("accepted_when_workload_status_was_checked", func(t *testing.T) {
+		reg := tools.NewRegistry()
+		reg.Register(newEchoTool("k8s_check_endpoints"))
+		reg.Register(newEchoTool("k8s_get_workload_status"))
+		reg.Register(agent.FinalReportTool{})
+
+		turns := []testfakes.OllamaTurn{
+			{ToolCalls: []testfakes.OllamaToolCall{
+				{Name: "k8s_check_endpoints", Arguments: map[string]any{"namespace": "prod"}},
+				{Name: "k8s_get_workload_status", Arguments: map[string]any{"namespace": "prod", "name": "metrics"}},
+			}},
+			{ToolCalls: []testfakes.OllamaToolCall{{Name: "final_report", Arguments: map[string]any{
+				"status":  "findings_only",
+				"summary": "metrics-svc is a traffic blackhole with 0 endpoints while deployment metrics has 2 desired replicas",
+				"evidence": []any{
+					map[string]any{"tool": "k8s_check_endpoints", "finding": "metrics-svc has 0 ready endpoints"},
+					map[string]any{"tool": "k8s_get_workload_status", "finding": "deployment metrics has 2 desired and 0 ready replicas"},
+				},
+				"next_action": "fix readiness probes on metrics deployment",
+				"confidence":  "high",
+			}}}},
+		}
+
+		report, err := runLoop(t, turns, reg, buildDeps(), minBudget())
+		require.NoError(t, err)
+		require.Equal(t, agent.StatusFindingsOnly, report.Status)
+		require.Contains(t, report.Summary, "traffic blackhole")
+	})
+}
