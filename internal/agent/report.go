@@ -16,7 +16,10 @@ package agent
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
+	"regexp"
+	"strings"
 
 	"github.com/santhosh-tekuri/jsonschema/v6"
 )
@@ -56,14 +59,15 @@ type Scope struct {
 // FinalReport is the structured output produced at the end of every run.
 // It is produced by the model calling the special "final_report" tool.
 type FinalReport struct {
-	Status       FinalStatus    `json:"status"`
-	Scope        Scope          `json:"scope"`
-	Summary      string         `json:"summary"`
-	Evidence     []EvidenceItem `json:"evidence"`
-	ActionsTaken []string       `json:"actions_taken"`
-	Limitations  string         `json:"limitations,omitempty"`
-	NextAction   string         `json:"next_action"`
-	Confidence   string         `json:"confidence"` // "high" | "medium" | "low"
+	Status       FinalStatus      `json:"status"`
+	Scope        Scope            `json:"scope"`
+	Summary      string           `json:"summary"`
+	Evidence     []EvidenceItem   `json:"evidence"`
+	Hypotheses   []HypothesisItem `json:"hypotheses,omitempty"`
+	ActionsTaken []string         `json:"actions_taken"`
+	Limitations  string           `json:"limitations,omitempty"`
+	NextAction   string           `json:"next_action"`
+	Confidence   string           `json:"confidence"` // "high" | "medium" | "low"
 }
 
 // EvidenceItem is a single tool-backed observation.
@@ -71,6 +75,15 @@ type EvidenceItem struct {
 	Tool    string `json:"tool"`
 	Finding string `json:"finding"`
 }
+
+// HypothesisItem is an unconfirmed candidate cause or explanation that has not
+// been proven by tool output. Each hypothesis must state what would confirm it.
+type HypothesisItem struct {
+	Claim     string `json:"claim"`
+	ConfirmBy string `json:"confirm_by"`
+}
+
+var speculativeEvidenceRe = regexp.MustCompile(`(?i)\b(likely|probably|presumably|possibly|suspected|hypothesis|(?:might|may|could)\s+be|appears\s+to\s+be)\b`)
 
 // finalReportSchema is the JSON Schema used to validate the final_report payload.
 const finalReportSchema = `{
@@ -93,8 +106,20 @@ const finalReportSchema = `{
         "additionalProperties": false,
         "required": ["tool","finding"],
         "properties": {
-          "tool": {"type": "string"},
-          "finding": {"type": "string"}
+          "tool": {"type": "string", "minLength": 1},
+          "finding": {"type": "string", "minLength": 1}
+        }
+      }
+    },
+    "hypotheses": {
+      "type": ["array", "null"],
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["claim", "confirm_by"],
+        "properties": {
+          "claim": {"type": "string", "minLength": 1},
+          "confirm_by": {"type": "string", "minLength": 1}
         }
       }
     },
@@ -153,6 +178,38 @@ func validateFinalReport(raw json.RawMessage) (FinalReport, error) {
 	if err := json.Unmarshal(raw, &r); err != nil {
 		return FinalReport{}, fmt.Errorf("final_report: struct decode: %w", err)
 	}
+
+	if strings.TrimSpace(r.Summary) == "" {
+		return FinalReport{}, errors.New("final_report validation: summary must not be blank")
+	}
+	if strings.TrimSpace(r.NextAction) == "" {
+		return FinalReport{}, errors.New("final_report validation: next_action must not be blank")
+	}
+
+	for i, e := range r.Evidence {
+		toolName := strings.TrimSpace(e.Tool)
+		finding := strings.TrimSpace(e.Finding)
+		if toolName == "" || finding == "" {
+			return FinalReport{}, fmt.Errorf("final_report validation: evidence[%d] tool and finding must be non-empty", i)
+		}
+		if toolName == finalReportTool || toolName == "read_skill" {
+			return FinalReport{}, fmt.Errorf("final_report validation: evidence[%d] tool %q is not a diagnostic observation tool; cite the tool that observed cluster state", i, toolName)
+		}
+		if match := speculativeEvidenceRe.FindString(finding); match != "" {
+			return FinalReport{}, fmt.Errorf("final_report validation: evidence[%d].finding uses speculative phrasing (%q); state only direct tool observations in evidence and move unconfirmed causes to hypotheses with confirm_by", i, match)
+		}
+	}
+
+	for i, h := range r.Hypotheses {
+		if strings.TrimSpace(h.Claim) == "" || strings.TrimSpace(h.ConfirmBy) == "" {
+			return FinalReport{}, fmt.Errorf("final_report validation: hypotheses[%d] claim and confirm_by must be non-empty", i)
+		}
+	}
+
+	if (r.Status == StatusFindingsOnly || r.Status == StatusResolved) && len(r.Evidence) == 0 {
+		return FinalReport{}, fmt.Errorf("final_report validation: status %q requires at least one evidence item citing a tool result; use hypotheses with confirm_by and status inconclusive/no_findings if no tool evidence supports a cause", r.Status)
+	}
+
 	return r, nil
 }
 

@@ -74,6 +74,9 @@ func TestValidateFinalReport_AllStatuses(t *testing.T) {
 	}
 	for _, s := range statuses {
 		r := FinalReport{Status: s, Summary: "ok", NextAction: "done", Confidence: "low"}
+		if s == StatusResolved || s == StatusFindingsOnly {
+			r.Evidence = []EvidenceItem{{Tool: "k8s_get_pod", Finding: "Container exited with code 137"}}
+		}
 		raw, _ := json.Marshal(r)
 		_, err := validateFinalReport(raw)
 		require.NoError(t, err, "status %q should be valid", s)
@@ -86,7 +89,7 @@ func TestValidateFinalReport_InvalidJSON(t *testing.T) {
 	require.Contains(t, err.Error(), "JSON")
 }
 
-func TestValidateFinalReport_WithEvidence(t *testing.T) {
+func TestValidateFinalReport_WithEvidenceAndHypotheses(t *testing.T) {
 	r := FinalReport{
 		Status:     StatusFindingsOnly,
 		Summary:    "pod crashlooping",
@@ -95,12 +98,107 @@ func TestValidateFinalReport_WithEvidence(t *testing.T) {
 		Evidence: []EvidenceItem{
 			{Tool: "k8s_get_pod", Finding: "restart count 10"},
 		},
+		Hypotheses: []HypothesisItem{
+			{Claim: "ConfigMap key missing in prod", ConfirmBy: "Inspect mounted env vars and ConfigMap keys"},
+		},
 	}
 	raw, _ := json.Marshal(r)
 	got, err := validateFinalReport(raw)
 	require.NoError(t, err)
 	require.Len(t, got.Evidence, 1)
 	require.Equal(t, "k8s_get_pod", got.Evidence[0].Tool)
+	require.Len(t, got.Hypotheses, 1)
+	require.Equal(t, "ConfigMap key missing in prod", got.Hypotheses[0].Claim)
+}
+
+func TestValidateFinalReport_RejectsMissingEvidenceForFindings(t *testing.T) {
+	for _, s := range []FinalStatus{StatusFindingsOnly, StatusResolved} {
+		raw, _ := json.Marshal(FinalReport{
+			Status:     s,
+			Summary:    "pod failing",
+			NextAction: "check pod",
+			Confidence: "medium",
+		})
+		_, err := validateFinalReport(raw)
+		require.Error(t, err)
+		require.Contains(t, err.Error(), "evidence")
+	}
+}
+
+func TestValidateFinalReport_RejectsSpeculativeEvidence(t *testing.T) {
+	cases := []string{
+		"Liveness probe failed, likely a version mismatch with Kubernetes 1.34",
+		"Pod restarted, probably out of memory",
+		"Traffic error may be caused by missing Helm value",
+		"503 errors could be upstream timeout",
+		"Queue spike appears to be throttled",
+	}
+	for _, finding := range cases {
+		raw, _ := json.Marshal(FinalReport{
+			Status:     StatusFindingsOnly,
+			Summary:    "pod unhealthy",
+			NextAction: "check",
+			Confidence: "medium",
+			Evidence:   []EvidenceItem{{Tool: "k8s_get_pod", Finding: finding}},
+		})
+		_, err := validateFinalReport(raw)
+		require.Error(t, err, "finding %q must be rejected as speculative", finding)
+		require.Contains(t, err.Error(), "hypotheses")
+	}
+}
+
+func TestValidateFinalReport_RejectsInvalidEvidenceOrHypotheses(t *testing.T) {
+	t.Run("non_diagnostic_tool_read_skill", func(t *testing.T) {
+		raw, _ := json.Marshal(FinalReport{
+			Status:     StatusFindingsOnly,
+			Summary:    "pod unhealthy",
+			NextAction: "check",
+			Confidence: "medium",
+			Evidence:   []EvidenceItem{{Tool: "read_skill", Finding: "read checklist"}},
+		})
+		_, err := validateFinalReport(raw)
+		require.Error(t, err)
+		require.Contains(t, err.Error(), "read_skill")
+	})
+
+	t.Run("whitespace_evidence", func(t *testing.T) {
+		raw, _ := json.Marshal(FinalReport{
+			Status:     StatusFindingsOnly,
+			Summary:    "pod unhealthy",
+			NextAction: "check",
+			Confidence: "medium",
+			Evidence:   []EvidenceItem{{Tool: "   ", Finding: "exit 1"}},
+		})
+		_, err := validateFinalReport(raw)
+		require.Error(t, err)
+	})
+
+	t.Run("hypothesis_missing_confirm_by", func(t *testing.T) {
+		raw := json.RawMessage(`{
+			"status": "inconclusive",
+			"summary": "No direct cause found",
+			"hypotheses": [{"claim": "version mismatch"}],
+			"next_action": "check chart version",
+			"confidence": "low"
+		}`)
+		_, err := validateFinalReport(raw)
+		require.Error(t, err)
+		require.Contains(t, err.Error(), "confirm_by")
+	})
+
+	t.Run("whitespace_summary", func(t *testing.T) {
+		raw := json.RawMessage(`{"status":"no_findings","summary":"   ","next_action":"none","confidence":"high"}`)
+		_, err := validateFinalReport(raw)
+		require.Error(t, err)
+		require.Contains(t, err.Error(), "summary")
+	})
+}
+
+func TestFinalReportTool_SchemaValidAndHasHypotheses(t *testing.T) {
+	schema := string(FinalReportTool{}.Schema())
+	require.Contains(t, schema, `"hypotheses"`)
+	require.Contains(t, schema, `"confirm_by"`)
+	require.Contains(t, FinalReportTool{}.Description(), "hypotheses")
 }
 
 // ─── forceReport ─────────────────────────────────────────────────────────────
@@ -121,19 +219,34 @@ func TestRender_Human(t *testing.T) {
 		Status: StatusFindingsOnly, Summary: "pod is crashlooping",
 		NextAction: "check logs", Confidence: "high",
 		Evidence: []EvidenceItem{{Tool: "k8s_get_pod", Finding: "restart count 5"}},
+		Hypotheses: []HypothesisItem{
+			{Claim: "Helm chart version differs from baseline", ConfirmBy: "Run helm_get_release on namespace"},
+		},
 	}
 	require.NoError(t, Render(&sb, r, false))
 	out := sb.String()
 	require.Contains(t, out, "findings_only")
+	require.Contains(t, out, "Observed findings")
 	require.Contains(t, out, "pod is crashlooping")
 	require.Contains(t, out, "k8s_get_pod")
+	require.Contains(t, out, "Hypotheses (unconfirmed)")
+	require.Contains(t, out, "Confirm by:")
+	require.Contains(t, out, "helm_get_release")
 }
 
 func TestRender_JSON(t *testing.T) {
 	var sb strings.Builder
-	r := FinalReport{Status: StatusResolved, Summary: "fixed", NextAction: "done", Confidence: "high"}
+	r := FinalReport{
+		Status:     StatusInconclusive,
+		Summary:    "unconfirmed",
+		Hypotheses: []HypothesisItem{{Claim: "optional component disabled", ConfirmBy: "Check Helm values"}},
+		NextAction: "inspect values",
+		Confidence: "low",
+	}
 	require.NoError(t, Render(&sb, r, true))
 	var got FinalReport
 	require.NoError(t, json.Unmarshal([]byte(sb.String()), &got))
-	require.Equal(t, StatusResolved, got.Status)
+	require.Equal(t, StatusInconclusive, got.Status)
+	require.Len(t, got.Hypotheses, 1)
+	require.Equal(t, "Check Helm values", got.Hypotheses[0].ConfirmBy)
 }
