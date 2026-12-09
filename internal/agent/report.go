@@ -84,10 +84,12 @@ type HypothesisItem struct {
 }
 
 var (
-	speculativeEvidenceRe = regexp.MustCompile(`(?i)\b(likely|probably|presumably|possibly|suspect(?:ed)?|maybe|perhaps|hypothesis|(?:might|may|could)\s+(?:be|have)|appears?\s+to\s+be|seems?\s+(?:to|like)|looks?\s+like|i\s+think)\b`)
-	causalEvidenceRe      = regexp.MustCompile(`(?i)\b(caused|due\s+to|because|the\s+result\s+of|results?\s+from|resulting\s+from|resulted\s+in|root\s+cause|traffic\s+blackhole|owing\s+to|leads?\s+to|leading\s+to)\b`)
-	trafficBlackholeRe    = regexp.MustCompile(`(?i)\btraffic\s+blackhole\b`)
-	quotedEvidenceRe      = regexp.MustCompile("`[^`]*(?:`|$)|\"[^\"]*(?:\"|$)")
+	speculativeEvidenceRe  = regexp.MustCompile(`(?i)\b(likely|probably|presumably|possibly|suspect(?:ed)?|maybe|perhaps|hypothesis|(?:might|may|could)\s+(?:be|have)|appears?\s+to\s+be|seems?\s+(?:to|like)|looks?\s+like|i\s+think)\b`)
+	causalEvidenceRe       = regexp.MustCompile(`(?i)\b(caused|due\s+to|because|the\s+result\s+of|results?\s+from|resulting\s+from|resulted\s+in|root\s+cause|traffic\s+blackhole|owing\s+to|leads?\s+to|leading\s+to|stems?\s+from|triggered\s+by|the\s+cause\s+of|attributable\s+to|explained\s+by|a\s+consequence\s+of)\b`)
+	trafficBlackholeRe     = regexp.MustCompile(`(?i)\btraffic\s+blackhole\b`)
+	quotedEvidenceRe       = regexp.MustCompile("`[^`]*`|\"[^\"]*\"")
+	truncatedQuotedSpanRe  = regexp.MustCompile("(?i)(?:`[^`]*|\\\"[^\\\"]*)\\((?:output\\s+)?truncated\\)")
+	truncatedQuotedAfterRe = regexp.MustCompile("(?i)\\((?:output\\s+)?truncated\\):?\\s+(?:`[^`—;\\n]*$|\\\"[^\\\"—;\\n]*$)")
 )
 
 // finalReportSchema is the JSON Schema used to validate the final_report payload.
@@ -202,6 +204,8 @@ func validateFinalReport(raw json.RawMessage) (FinalReport, error) {
 			return FinalReport{}, fmt.Errorf("final_report validation: evidence[%d] tool %q is not a diagnostic observation tool; cite the tool that observed cluster state", i, toolName)
 		}
 		unquotedFinding := quotedEvidenceRe.ReplaceAllString(finding, " ")
+		unquotedFinding = truncatedQuotedSpanRe.ReplaceAllString(unquotedFinding, " ")
+		unquotedFinding = truncatedQuotedAfterRe.ReplaceAllString(unquotedFinding, " ")
 		if match := speculativeEvidenceRe.FindString(unquotedFinding); match != "" {
 			return FinalReport{}, fmt.Errorf("final_report validation: evidence[%d].finding uses speculative phrasing (%q); state only direct tool observations in evidence (wrap verbatim log quotes in double quotes or backticks) and move unconfirmed causes to hypotheses with confirm_by", i, match)
 		}

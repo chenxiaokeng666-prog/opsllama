@@ -182,6 +182,12 @@ func TestValidateFinalReport_RejectsUnhedgedCausalEvidence(t *testing.T) {
 		"probe failures resulting from the bad image tag",
 		"the broken selector caused the zero endpoints",
 		"the timeout resulted in a 503 from the service",
+		"the cause of the zero endpoints is a selector mismatch in the deployment",
+		"the pod restarts stem from OOMKills in the container",
+		"the 503s are triggered by the failed readiness probe",
+		"the errors are attributable to the stale image tag",
+		"logs show: \"Back-off restarting failed container (truncated) — the root cause is the memory limit exceeded",
+		"logs show: \"WARN: config (truncated) — likely from missing secret",
 		"root cause is container memory limit 512Mi",
 	}
 	for _, finding := range cases {
