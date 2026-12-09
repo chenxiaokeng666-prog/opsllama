@@ -84,8 +84,10 @@ type HypothesisItem struct {
 }
 
 var (
-	speculativeEvidenceRe  = regexp.MustCompile(`(?i)\b(likely|probably|presumably|possibly|suspect(?:ed)?|maybe|perhaps|hypothesis|(?:might|may|could)\s+(?:be|have)|appears?\s+to|seems?|looks?\s+like|i\s+(?:think|believe)|suggests?)\b`)
+	speculativeEvidenceRe  = regexp.MustCompile(`(?i)\b(likely|probably|presumably|possibly|suspect(?:ed)?|maybe|perhaps|hypothesis|(?:might|may|could)\s+(?:be|have)|appears?\s+to|seems?|looks?\s+like|i\s+(?:think|believe|guess)|suggests?|conceivably|not\s+sure)\b`)
 	causalEvidenceRe       = regexp.MustCompile(`(?i)\b(caus(?:es|ed|ing|e)|due\s+to|because|the\s+result\s+of|results?\s+(?:from|in)|resulting\s+(?:from|in)|resulted\s+in|root\s+cause|traffic\s+blackhole|owing\s+to|leads?\s+to|leading\s+to|led\s+to|stems?\s+from|triggered\s+by|the\s+cause\s+of|attributable\s+to|attributed\s+to|explained\s+by|a\s+consequence\s+of)\b`)
+	nounResultsRe          = regexp.MustCompile(`(?i)(?:^|[.;:]\s+|\b(?:\d+|no|empty|zero|returned|returning|has|have|had|with|of|check|query|probe|scan|tool)\s+)results?\s+(?:from|in)\b`)
+	nounResultsVerbRe      = regexp.MustCompile(`(?i)\bresults?\s+(?:from|in)\s+[^.;!?\n]+\b(?:show|shows|showed|indicate|indicates|indicated|return|returns|returned|found|contain|contains|contained)\b`)
 	trafficBlackholeRe     = regexp.MustCompile(`(?i)\btraffic\s+blackhole\b`)
 	quotedEvidenceRe       = regexp.MustCompile("`[^`]*`|\"[^\"]*\"")
 	truncatedQuotedSpanRe  = regexp.MustCompile("(?i)(?:`[^`]*|\\\"[^\\\"]*)\\((?:output\\s+)?truncated\\)")
@@ -209,7 +211,9 @@ func validateFinalReport(raw json.RawMessage) (FinalReport, error) {
 		if match := speculativeEvidenceRe.FindString(unquotedFinding); match != "" {
 			return FinalReport{}, fmt.Errorf("final_report validation: evidence[%d].finding uses speculative phrasing (%q); state only direct tool observations in evidence (wrap verbatim log quotes in double quotes or backticks) and move unconfirmed causes to hypotheses with confirm_by", i, match)
 		}
-		if match := causalEvidenceRe.FindString(unquotedFinding); match != "" {
+		nonCausalFinding := nounResultsRe.ReplaceAllString(unquotedFinding, " ")
+		nonCausalFinding = nounResultsVerbRe.ReplaceAllString(nonCausalFinding, " ")
+		if match := causalEvidenceRe.FindString(nonCausalFinding); match != "" {
 			return FinalReport{}, fmt.Errorf("final_report validation: evidence[%d].finding asserts a cause (%q); keep evidence strictly observational (wrap verbatim log/event quotes in double quotes or backticks), place unconfirmed causes in hypotheses with confirm_by, and synthesize confirmed causes in summary", i, match)
 		}
 	}

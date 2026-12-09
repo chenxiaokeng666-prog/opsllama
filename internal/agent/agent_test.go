@@ -168,6 +168,8 @@ func TestValidateFinalReport_AllowsQuotedSpeculativeWordsInLogs(t *testing.T) {
 			{Tool: "k8s_get_pod_events", Finding: `event message: "Back-off restarting failed container due to OOM"`},
 			{Tool: "k8s_get_pod_logs", Finding: `app logs show (truncated): "WARN: configuration may be stale`},
 			{Tool: "k8s_get_pod_events", Finding: "event excerpt (truncated): `connection might have been reset"},
+			{Tool: "k8s_check_endpoints", Finding: "results from the endpoint check show 0 ready endpoints"},
+			{Tool: "prometheus_query", Finding: "the check returned 0 results in namespace prod"},
 		},
 	})
 	got, err := validateFinalReport(raw)
