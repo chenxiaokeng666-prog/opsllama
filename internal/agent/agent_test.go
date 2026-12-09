@@ -146,6 +146,9 @@ func TestValidateFinalReport_RejectsSpeculativeEvidence(t *testing.T) {
 		"I would guess a missing secret",
 		"the deployment appeared to fail after the sync",
 		"the service apparently lost endpoints",
+		"the rollout might explain why the Service has no endpoints",
+		"the probe may follow the connection reset",
+		"the crash could coincide with the rollout",
 	}
 	for _, finding := range cases {
 		raw, _ := json.Marshal(FinalReport{
@@ -182,6 +185,9 @@ func TestValidateFinalReport_AllowsQuotedSpeculativeWordsInLogs(t *testing.T) {
 			{Tool: "k8s_get_pod_logs", Finding: "logs do not show a root cause"},
 			{Tool: "k8s_get_pod_events", Finding: "the root cause is not the cluster version"},
 			{Tool: "k8s_get_pod_events", Finding: "the error appeared twice in the events"},
+			{Tool: "k8s_get_pod", Finding: "pod could not be read"},
+			{Tool: "k8s_get_pod_events", Finding: "the pod restarted on May 3"},
+			{Tool: "prometheus_query", Finding: "the query returned no results in namespace prod"},
 		},
 	})
 	got, err := validateFinalReport(raw)
@@ -212,6 +218,12 @@ func TestValidateFinalReport_RejectsUnhedgedCausalEvidence(t *testing.T) {
 		"logs show: \"Back-off restarting failed container (truncated) — the root cause is the memory limit exceeded",
 		"logs show: \"WARN: config (truncated) — likely from missing secret",
 		"root cause is container memory limit 512Mi",
+		"the readiness probe results in repeated container restarts",
+		"the check results in a restart",
+		"the query results from a stale cache",
+		"metrics-svc is a traffic black hole",
+		"traffic is being blackholed by metrics-svc",
+		"traffic black-holed at metrics-svc",
 	}
 	for _, finding := range cases {
 		raw, _ := json.Marshal(FinalReport{
@@ -380,4 +392,17 @@ func TestRender_JSON(t *testing.T) {
 	require.Equal(t, StatusInconclusive, got.Status)
 	require.Len(t, got.Hypotheses, 1)
 	require.Equal(t, "Check Helm values", got.Hypotheses[0].ConfirmBy)
+}
+
+func TestTrafficBlackholeRe_MatchesSpellings(t *testing.T) {
+	for _, summary := range []string{
+		"metrics-svc is a traffic blackhole",
+		"empty services are traffic blackholes",
+		"metrics-svc is a traffic black hole with 0 ready endpoints",
+		"traffic is being blackholed by metrics-svc",
+		"traffic black-holed at metrics-svc",
+	} {
+		require.True(t, trafficBlackholeRe.MatchString(summary), "summary %q must trigger the workload/Helm check", summary)
+	}
+	require.False(t, trafficBlackholeRe.MatchString("metrics-svc reports 0 ready endpoints"))
 }
