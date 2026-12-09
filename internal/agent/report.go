@@ -92,7 +92,7 @@ var (
 	trafficBlackholeRe     = regexp.MustCompile(`(?i)\btraffic\s+(?:(?:is|was|being|been)\s+)*black[\s-]?hol(?:e|es|ed|ing)\b`)
 	quotedEvidenceRe       = regexp.MustCompile("`[^`]*`|\"[^\"]*\"")
 	truncatedQuotedSpanRe  = regexp.MustCompile("(?i)(?:`[^`]*|\\\"[^\\\"]*)\\((?:output\\s+)?truncated\\)")
-	truncatedQuotedAfterRe = regexp.MustCompile("(?i)\\((?:output\\s+)?truncated\\):?\\s+(?:`[^`—;\\n]*$|\\\"[^\\\"—;\\n]*$)")
+	truncatedQuotedAfterRe = regexp.MustCompile("(?i)\\((?:output\\s+)?truncated\\):?\\s+(?:`[^`—;\\n]*|\\\"[^\\\"—;\\n]*)")
 )
 
 func stripQuotedSpans(s string) string {

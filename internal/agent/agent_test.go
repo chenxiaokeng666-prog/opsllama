@@ -188,6 +188,8 @@ func TestValidateFinalReport_AllowsQuotedSpeculativeWordsInLogs(t *testing.T) {
 			{Tool: "k8s_get_pod", Finding: "pod could not be read"},
 			{Tool: "k8s_get_pod_events", Finding: "the pod restarted on May 3"},
 			{Tool: "prometheus_query", Finding: "the query returned no results in namespace prod"},
+			{Tool: "k8s_get_pod_logs", Finding: "logs (truncated): \"connection may be reset; retrying"},
+			{Tool: "k8s_get_pod_logs", Finding: "logs (truncated): `upstream might be down — retry 3"},
 		},
 	})
 	got, err := validateFinalReport(raw)
@@ -226,6 +228,8 @@ func TestValidateFinalReport_RejectsUnhedgedCausalEvidence(t *testing.T) {
 		"metrics-svc is a traffic black hole",
 		"traffic is being blackholed by metrics-svc",
 		"traffic black-holed at metrics-svc",
+		"logs (truncated): \"connection reset; likely a bad upstream",
+		"logs (truncated): \"connection reset — the root cause is the upstream",
 	}
 	for _, finding := range cases {
 		raw, _ := json.Marshal(FinalReport{
