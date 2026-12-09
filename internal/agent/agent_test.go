@@ -141,6 +141,9 @@ func TestValidateFinalReport_RejectsSpeculativeEvidence(t *testing.T) {
 		"the selector seems broken after the rollout",
 		"pod logs suggest an OOM kill",
 		"I believe the image tag is wrong",
+		"pod looked like it ran out of memory",
+		"selector looks to be misaligned",
+		"I would guess a missing secret",
 	}
 	for _, finding := range cases {
 		raw, _ := json.Marshal(FinalReport{
@@ -174,6 +177,8 @@ func TestValidateFinalReport_AllowsQuotedSpeculativeWordsInLogs(t *testing.T) {
 			{Tool: "k8s_get_pod_events", Finding: "no root cause visible in the k8s_get_pod_events output"},
 			{Tool: "k8s_check_endpoints", Finding: "the result in the endpoint slice was 0 ready endpoints"},
 			{Tool: "prometheus_query", Finding: "the results in namespace prod were empty"},
+			{Tool: "k8s_get_pod_logs", Finding: "logs do not show a root cause"},
+			{Tool: "k8s_get_pod_events", Finding: "the root cause is not the cluster version"},
 		},
 	})
 	got, err := validateFinalReport(raw)
@@ -226,6 +231,43 @@ func TestValidateFinalReport_RejectsUnhedgedCausalEvidence(t *testing.T) {
 			Confidence: "high",
 			Evidence: []EvidenceItem{
 				{Tool: "k8s_check_endpoints", Finding: "api-svc had 0 ready endpoints before rollback and 3 ready endpoints after rollback"},
+			},
+		})
+		_, err := validateFinalReport(raw)
+		require.NoError(t, err)
+	})
+}
+
+func TestValidateFinalReport_SummarySpeculationRequiresHypotheses(t *testing.T) {
+	t.Run("rejects_speculative_summary_without_hypotheses", func(t *testing.T) {
+		raw, _ := json.Marshal(FinalReport{
+			Status:     StatusFindingsOnly,
+			Summary:    "api-0 liveness probes failing; likely a version mismatch with the cluster's Kubernetes version",
+			NextAction: "check helm chart version",
+			Confidence: "medium",
+			Evidence: []EvidenceItem{
+				{Tool: "k8s_get_pod", Finding: `liveness probe failed: "no such file or directory"`},
+			},
+		})
+		_, err := validateFinalReport(raw)
+		require.Error(t, err)
+		require.Contains(t, err.Error(), "hypotheses")
+	})
+
+	t.Run("accepts_speculative_summary_when_hypotheses_are_listed", func(t *testing.T) {
+		raw, _ := json.Marshal(FinalReport{
+			Status:     StatusFindingsOnly,
+			Summary:    "api-0 liveness probes failing; unconfirmed hypothesis: likely a version mismatch with the cluster's Kubernetes version",
+			NextAction: "check helm release version",
+			Confidence: "medium",
+			Evidence: []EvidenceItem{
+				{Tool: "k8s_get_pod", Finding: `liveness probe failed: "no such file or directory"`},
+			},
+			Hypotheses: []HypothesisItem{
+				{
+					Claim:     "Chart version differs from cluster Kubernetes version",
+					ConfirmBy: "Run helm_get_release on the namespace to inspect chart appVersion",
+				},
 			},
 		})
 		_, err := validateFinalReport(raw)

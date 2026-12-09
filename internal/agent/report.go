@@ -84,9 +84,9 @@ type HypothesisItem struct {
 }
 
 var (
-	speculativeEvidenceRe  = regexp.MustCompile(`(?i)\b(likely|probably|presumably|possibly|suspect(?:ed)?|maybe|perhaps|hypothesis|(?:might|may|could)\s+(?:be|have)|appears?\s+to|seem(?:s|ed)?|looks?\s+like|i\s+(?:think|believe|guess)|suggests?|conceivably|not\s+sure)\b`)
+	speculativeEvidenceRe  = regexp.MustCompile(`(?i)\b(likely|probably|presumably|possibly|suspect(?:ed)?|maybe|perhaps|hypothesis|(?:might|may|could)\s+(?:be|have)|appears?\s+to|seem(?:s|ed)?|look(?:s|ed)?\s+(?:like|to\s+be)|i\s+(?:would\s+)?(?:think|believe|guess)|suggests?|conceivably|not\s+sure)\b`)
 	causalEvidenceRe       = regexp.MustCompile(`(?i)\b(caus(?:es|ed|ing|e)|due\s+to|because|the\s+result\s+of|results?\s+(?:from|in)|resulting\s+(?:from|in)|resulted\s+in|root\s+cause|traffic\s+blackholes?|owing\s+to|leads?\s+to|leading\s+to|led\s+to|stems?\s+from|triggered\s+by|the\s+cause\s+of|attributable\s+to|attributed\s+to|explained\s+by|a\s+consequence\s+of)\b`)
-	negatedCausalRe        = regexp.MustCompile(`(?i)\b(?:no|never|without|not\s+(?:a|the))\s+(?:root\s+)?caus(?:e|es|ed|ing)\b`)
+	negatedCausalRe        = regexp.MustCompile(`(?i)\b(?:(?:no|never|without|not\s+(?:a|the))\s+(?:root\s+)?caus(?:e|es|ed|ing)|(?:do|does|did)\s+not\s+(?:show|indicate|reveal|contain|identify|confirm)\s+(?:a\s+|the\s+|any\s+)?(?:root\s+)?caus(?:e|es)|(?:the\s+)?(?:root\s+)?cause\s+(?:is|was)\s+not)\b`)
 	nounResultsRe          = regexp.MustCompile(`(?i)(?:^|[.;:]\s+|\b(?:\d+|no|empty|zero|returned|returning|has|have|had|with|of|check|query|probe|scan|tool)\s+)results?\s+(?:from|in)\b`)
 	nounResultsVerbRe      = regexp.MustCompile(`(?i)\bresults?\s+(?:from|in)\s+[^.;!?\n]+\b(?:show|shows|showed|indicate|indicates|indicated|return|returns|returned|found|contain|contains|contained)\b|\bthe\s+results?\s+(?:of|from|in)\s+[^.;!?\n]+\b(?:was|is|were|returned|showed|indicated)\b`)
 	trafficBlackholeRe     = regexp.MustCompile(`(?i)\btraffic\s+blackholes?\b`)
@@ -94,6 +94,12 @@ var (
 	truncatedQuotedSpanRe  = regexp.MustCompile("(?i)(?:`[^`]*|\\\"[^\\\"]*)\\((?:output\\s+)?truncated\\)")
 	truncatedQuotedAfterRe = regexp.MustCompile("(?i)\\((?:output\\s+)?truncated\\):?\\s+(?:`[^`—;\\n]*$|\\\"[^\\\"—;\\n]*$)")
 )
+
+func stripQuotedSpans(s string) string {
+	out := quotedEvidenceRe.ReplaceAllString(s, " ")
+	out = truncatedQuotedSpanRe.ReplaceAllString(out, " ")
+	return truncatedQuotedAfterRe.ReplaceAllString(out, " ")
+}
 
 // finalReportSchema is the JSON Schema used to validate the final_report payload.
 const finalReportSchema = `{
@@ -206,9 +212,7 @@ func validateFinalReport(raw json.RawMessage) (FinalReport, error) {
 		if toolName == finalReportTool || toolName == "read_skill" {
 			return FinalReport{}, fmt.Errorf("final_report validation: evidence[%d] tool %q is not a diagnostic observation tool; cite the tool that observed cluster state", i, toolName)
 		}
-		unquotedFinding := quotedEvidenceRe.ReplaceAllString(finding, " ")
-		unquotedFinding = truncatedQuotedSpanRe.ReplaceAllString(unquotedFinding, " ")
-		unquotedFinding = truncatedQuotedAfterRe.ReplaceAllString(unquotedFinding, " ")
+		unquotedFinding := stripQuotedSpans(finding)
 		if match := speculativeEvidenceRe.FindString(unquotedFinding); match != "" {
 			return FinalReport{}, fmt.Errorf("final_report validation: evidence[%d].finding uses speculative phrasing (%q); state only direct tool observations in evidence (wrap verbatim log quotes in double quotes or backticks) and move unconfirmed causes to hypotheses with confirm_by", i, match)
 		}
@@ -223,6 +227,12 @@ func validateFinalReport(raw json.RawMessage) (FinalReport, error) {
 	for i, h := range r.Hypotheses {
 		if strings.TrimSpace(h.Claim) == "" || strings.TrimSpace(h.ConfirmBy) == "" {
 			return FinalReport{}, fmt.Errorf("final_report validation: hypotheses[%d] claim and confirm_by must be non-empty", i)
+		}
+	}
+
+	if len(r.Hypotheses) == 0 {
+		if match := speculativeEvidenceRe.FindString(stripQuotedSpans(r.Summary)); match != "" {
+			return FinalReport{}, fmt.Errorf("final_report validation: summary uses speculative phrasing (%q) without any hypotheses; list each unconfirmed cause in hypotheses with confirm_by or remove speculation from summary", match)
 		}
 	}
 

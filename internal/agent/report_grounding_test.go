@@ -350,3 +350,40 @@ func TestLoop_RejectsTrafficBlackholeSummaryWithoutWorkloadOrHelmCheck(t *testin
 		require.Len(t, report.Hypotheses, 1)
 	})
 }
+
+func TestLoop_RejectsSpeculativeSummaryWithoutHypotheses_ThenAcceptsRetry(t *testing.T) {
+	reg := tools.NewRegistry()
+	reg.Register(newEchoTool("k8s_get_pod"))
+	reg.Register(agent.FinalReportTool{})
+
+	turns := []testfakes.OllamaTurn{
+		{ToolCalls: []testfakes.OllamaToolCall{
+			{Name: "k8s_get_pod", Arguments: map[string]any{"name": "api-0"}},
+		}},
+		// Summary asserts an unconfirmed guess ("likely a version mismatch") without listing hypotheses.
+		{ToolCalls: []testfakes.OllamaToolCall{{Name: "final_report", Arguments: map[string]any{
+			"status":      "findings_only",
+			"summary":     "api-0 liveness probes failing; likely a version mismatch with the cluster's Kubernetes version",
+			"evidence":    []any{map[string]any{"tool": "k8s_get_pod", "finding": `liveness probe failed: "no such file or directory"`}},
+			"next_action": "check chart version",
+			"confidence":  "medium",
+		}}}},
+		// Retry lists the candidate cause in hypotheses with confirm_by.
+		{ToolCalls: []testfakes.OllamaToolCall{{Name: "final_report", Arguments: map[string]any{
+			"status":   "findings_only",
+			"summary":  "api-0 liveness probes failing (unconfirmed: likely a chart/cluster version mismatch)",
+			"evidence": []any{map[string]any{"tool": "k8s_get_pod", "finding": `liveness probe failed: "no such file or directory"`}},
+			"hypotheses": []any{map[string]any{
+				"claim":      "Chart version differs from cluster Kubernetes version",
+				"confirm_by": "Inspect helm_get_release appVersion and deployment probe path",
+			}},
+			"next_action": "Inspect helm release and deployment probe command",
+			"confidence":  "medium",
+		}}}},
+	}
+
+	report, err := runLoop(t, turns, reg, buildDeps(), minBudget())
+	require.NoError(t, err)
+	require.Equal(t, agent.StatusFindingsOnly, report.Status)
+	require.Len(t, report.Hypotheses, 1)
+}
