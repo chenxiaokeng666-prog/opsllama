@@ -84,7 +84,7 @@ type HypothesisItem struct {
 }
 
 var (
-	speculativeEvidenceRe  = regexp.MustCompile(`(?i)\b(likely|probably|presumably|possibly|suspect(?:ed)?|maybe|perhaps|hypothesis|(?:might|may|could)\s+(?:be|have)|appears?\s+to|seem(?:s|ed)?|look(?:s|ed)?\s+(?:like|to\s+be)|i\s+(?:would\s+)?(?:think|believe|guess)|suggests?|conceivably|not\s+sure)\b`)
+	speculativeEvidenceRe  = regexp.MustCompile(`(?i)\b(likely|probably|presumably|possibly|suspect(?:ed)?|maybe|perhaps|hypothesis|(?:might|may|could)\s+(?:be|have)|appear(?:s|ed)?\s+to|apparently|seem(?:s|ed)?|look(?:s|ed)?\s+(?:like|to\s+be)|i\s+(?:would\s+)?(?:think|believe|guess)|suggests?|conceivably|not\s+sure)\b`)
 	causalEvidenceRe       = regexp.MustCompile(`(?i)\b(caus(?:es|ed|ing|e)|due\s+to|because|the\s+result\s+of|results?\s+(?:from|in)|resulting\s+(?:from|in)|resulted\s+in|root\s+cause|traffic\s+blackholes?|owing\s+to|leads?\s+to|leading\s+to|led\s+to|stems?\s+from|triggered\s+by|the\s+cause\s+of|attributable\s+to|attributed\s+to|explained\s+by|a\s+consequence\s+of)\b`)
 	negatedCausalRe        = regexp.MustCompile(`(?i)\b(?:(?:no|never|without|not\s+(?:a|the))\s+(?:root\s+)?caus(?:e|es|ed|ing)|(?:do|does|did)\s+not\s+(?:show|indicate|reveal|contain|identify|confirm)\s+(?:a\s+|the\s+|any\s+)?(?:root\s+)?caus(?:e|es)|(?:the\s+)?(?:root\s+)?cause\s+(?:is|was)\s+not)\b`)
 	nounResultsRe          = regexp.MustCompile(`(?i)(?:^|[.;:]\s+|\b(?:\d+|no|empty|zero|returned|returning|has|have|had|with|of|check|query|probe|scan|tool)\s+)results?\s+(?:from|in)\b`)

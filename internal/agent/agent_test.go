@@ -144,6 +144,8 @@ func TestValidateFinalReport_RejectsSpeculativeEvidence(t *testing.T) {
 		"pod looked like it ran out of memory",
 		"selector looks to be misaligned",
 		"I would guess a missing secret",
+		"the deployment appeared to fail after the sync",
+		"the service apparently lost endpoints",
 	}
 	for _, finding := range cases {
 		raw, _ := json.Marshal(FinalReport{
@@ -179,6 +181,7 @@ func TestValidateFinalReport_AllowsQuotedSpeculativeWordsInLogs(t *testing.T) {
 			{Tool: "prometheus_query", Finding: "the results in namespace prod were empty"},
 			{Tool: "k8s_get_pod_logs", Finding: "logs do not show a root cause"},
 			{Tool: "k8s_get_pod_events", Finding: "the root cause is not the cluster version"},
+			{Tool: "k8s_get_pod_events", Finding: "the error appeared twice in the events"},
 		},
 	})
 	got, err := validateFinalReport(raw)
