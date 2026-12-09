@@ -170,6 +170,10 @@ func TestValidateFinalReport_AllowsQuotedSpeculativeWordsInLogs(t *testing.T) {
 			{Tool: "k8s_get_pod_events", Finding: "event excerpt (truncated): `connection might have been reset"},
 			{Tool: "k8s_check_endpoints", Finding: "results from the endpoint check show 0 ready endpoints"},
 			{Tool: "prometheus_query", Finding: "the check returned 0 results in namespace prod"},
+			{Tool: "k8s_get_pod_events", Finding: "events and logs checked; no root cause found"},
+			{Tool: "k8s_get_pod_events", Finding: "no root cause visible in the k8s_get_pod_events output"},
+			{Tool: "k8s_check_endpoints", Finding: "the result in the endpoint slice was 0 ready endpoints"},
+			{Tool: "prometheus_query", Finding: "the results in namespace prod were empty"},
 		},
 	})
 	got, err := validateFinalReport(raw)
@@ -196,6 +200,7 @@ func TestValidateFinalReport_RejectsUnhedgedCausalEvidence(t *testing.T) {
 		"the rollout led to zero endpoints",
 		"the quota exhaustion results in pending pods",
 		"the failure is attributed to the stale image tag",
+		"empty services are traffic blackholes",
 		"logs show: \"Back-off restarting failed container (truncated) — the root cause is the memory limit exceeded",
 		"logs show: \"WARN: config (truncated) — likely from missing secret",
 		"root cause is container memory limit 512Mi",
