@@ -85,9 +85,9 @@ type HypothesisItem struct {
 
 var (
 	speculativeEvidenceRe = regexp.MustCompile(`(?i)\b(likely|probably|presumably|possibly|suspect(?:ed)?|maybe|perhaps|hypothesis|(?:might|may|could)\s+(?:be|have)|appears?\s+to\s+be|seems?\s+(?:to|like)|looks?\s+like|i\s+think)\b`)
-	causalEvidenceRe      = regexp.MustCompile(`(?i)\b(caused\s+by|due\s+to|because\s+of|because|the\s+result\s+of|results?\s+from|root\s+cause|traffic\s+blackhole)\b`)
+	causalEvidenceRe      = regexp.MustCompile(`(?i)\b(caused|due\s+to|because|the\s+result\s+of|results?\s+from|resulting\s+from|resulted\s+in|root\s+cause|traffic\s+blackhole|owing\s+to|leads?\s+to|leading\s+to)\b`)
 	trafficBlackholeRe    = regexp.MustCompile(`(?i)\btraffic\s+blackhole\b`)
-	quotedEvidenceRe      = regexp.MustCompile("`[^`]*`|\"[^\"]*\"")
+	quotedEvidenceRe      = regexp.MustCompile("`[^`]*(?:`|$)|\"[^\"]*(?:\"|$)")
 )
 
 // finalReportSchema is the JSON Schema used to validate the final_report payload.

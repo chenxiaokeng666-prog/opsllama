@@ -162,6 +162,8 @@ func TestValidateFinalReport_AllowsQuotedSpeculativeWordsInLogs(t *testing.T) {
 			{Tool: " k8s_get_pod_logs ", Finding: `app logs show: "WARN: configuration may be stale"`},
 			{Tool: "k8s_get_pod_events", Finding: "event message: `upstream connection might have been reset`"},
 			{Tool: "k8s_get_pod_events", Finding: `event message: "Back-off restarting failed container due to OOM"`},
+			{Tool: "k8s_get_pod_logs", Finding: `app logs show (truncated): "WARN: configuration may be stale`},
+			{Tool: "k8s_get_pod_events", Finding: "event excerpt (truncated): `connection might have been reset"},
 		},
 	})
 	got, err := validateFinalReport(raw)
@@ -177,6 +179,9 @@ func TestValidateFinalReport_RejectsUnhedgedCausalEvidence(t *testing.T) {
 		"pod failed because the selector is wrong",
 		"service error is the result of a missing pod",
 		"timeout results from a stalled downstream pod",
+		"probe failures resulting from the bad image tag",
+		"the broken selector caused the zero endpoints",
+		"the timeout resulted in a 503 from the service",
 		"root cause is container memory limit 512Mi",
 	}
 	for _, finding := range cases {

@@ -285,4 +285,33 @@ func TestLoop_RejectsTrafficBlackholeSummaryWithoutWorkloadOrHelmCheck(t *testin
 		require.Equal(t, agent.StatusFindingsOnly, report.Status)
 		require.Contains(t, report.Summary, "traffic blackhole")
 	})
+
+	t.Run("accepted_when_failing_workloads_was_checked", func(t *testing.T) {
+		reg := tools.NewRegistry()
+		reg.Register(newEchoTool("k8s_check_endpoints"))
+		reg.Register(newEchoTool("k8s_list_failing_workloads"))
+		reg.Register(agent.FinalReportTool{})
+
+		turns := []testfakes.OllamaTurn{
+			{ToolCalls: []testfakes.OllamaToolCall{
+				{Name: "k8s_check_endpoints", Arguments: map[string]any{"namespace": "prod"}},
+				{Name: "k8s_list_failing_workloads", Arguments: map[string]any{"namespace": "prod"}},
+			}},
+			{ToolCalls: []testfakes.OllamaToolCall{{Name: "final_report", Arguments: map[string]any{
+				"status":  "findings_only",
+				"summary": "metrics-svc is a traffic blackhole with 0 endpoints while deployment metrics is degraded",
+				"evidence": []any{
+					map[string]any{"tool": "k8s_check_endpoints", "finding": "metrics-svc has 0 ready endpoints"},
+					map[string]any{"tool": "k8s_list_failing_workloads", "finding": "deployment metrics has 2 desired and 0 ready replicas"},
+				},
+				"next_action": "fix readiness probes on metrics deployment",
+				"confidence":  "high",
+			}}}},
+		}
+
+		report, err := runLoop(t, turns, reg, buildDeps(), minBudget())
+		require.NoError(t, err)
+		require.Equal(t, agent.StatusFindingsOnly, report.Status)
+		require.Contains(t, report.Summary, "traffic blackhole")
+	})
 }
